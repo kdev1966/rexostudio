@@ -21,8 +21,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from montagia import (ai, animations, assistant, carton, config, effectcraft, effects,  # noqa: E402
-                      events, filmcraft, moments, music, parametres, photocraft, rushes, studio, tools,
-                      trash)
+                      events, filmcraft, moments, music, parametres, parcours, photocraft, rushes, studio,
+                      tools, trash)
 from montagia.jobs import MANAGER  # noqa: E402
 
 _FINAL_STATUSES = ("done", "error", "cancelled")
@@ -326,6 +326,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                                        lambda j, d, _data: studio.finish_in_filmcraft(j, d))
             if route == "/api/events/photo":
                 return self._api_event_photo()
+            if route == "/api/events/parcours":
+                return self._api_parcours()
             if route == "/api/events/keep":
                 return self._api_event_keep()
             if route == "/api/events/delete":
@@ -459,7 +461,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         return self._json({
             "root": config.EVENTS_DIR,
             "types": [{"key": k, "label": v} for k, v in events.TYPES],
-            "events": events.list_events(config.EVENTS_DIR),
+            "events": [dict(e, parcours=parcours.badge(e["path"])) for e in events.list_events(config.EVENTS_DIR)],
         })
 
     def _api_event_create(self):
@@ -577,19 +579,36 @@ class StudioHandler(BaseHTTPRequestHandler):
         except events.EventError as exc:
             return self._error(exc, 404)
         state = rushes.load_state(event_dir)
+        clips, photos = rushes.clip_list(event_dir), rushes.photo_list(event_dir)
+        found, renders = moments.load(event_dir), studio.renders(event_dir)
         return self._json({
             "event": events.summary(config.EVENTS_DIR, event_id),
-            "clips": rushes.clip_list(event_dir),
-            "photos": rushes.photo_list(event_dir),
+            "clips": clips,
+            "photos": photos,
             "cards": rushes.card_list(event_dir),
             "issues": rushes.ISSUES,
             "imports": state.get("imports", []),
             "effects": effects.catalog(),
             "studio": studio.status(),
-            "moments": moments.load(event_dir),
+            "moments": found,
             "musics": [{k: m[k] for k in ("id", "name", "source")} for m in music.library(event_dir)],
-            "renders": studio.renders(event_dir),
+            "renders": renders,
+            "parcours": parcours.status(event_dir, clips, photos, found, renders),
         })
+
+    def _api_parcours(self):
+        """Choix du parcours guide : moments gardes, photos validees, pas de clip 3D."""
+        data = self._body_json()
+        try:
+            event_dir = self._event_dir(data.get("id"))
+            if "keep_moments" in data:
+                parcours.keep_moments(event_dir, [str(k) for k in data.get("keep_moments") or []])
+            parcours.save_flags(event_dir, data)
+        except events.EventError as exc:
+            return self._error(exc, 404)
+        except parcours.ParcoursError as exc:
+            return self._error(exc, 400)
+        return self._json(parcours.status(event_dir))
 
     def _api_event_photo(self):
         """Photo choisie (ou non) pour le montage ; cadre autour des maries garde pour le clip."""
@@ -758,6 +777,24 @@ class StudioHandler(BaseHTTPRequestHandler):
                            "keep_sound": bool(data.get("keep_sound"))}
                 recipe_func = studio.generique if recipe == "generique" else studio.teaser
                 func = lambda j: recipe_func(j, event_dir, **options)  # noqa: E731
+            elif recipe == "tout":
+                # Parcours guide : premiere photo choisie pour le montage, premiere animation
+                chosen = [p for p in rushes.photo_list(event_dir) if p.get("montage")]
+                anims = animations.catalog()
+                flags = parcours.load_flags(event_dir)
+                use_clip = bool(chosen and anims and not flags["no_clip"])
+                try:
+                    music_path = music.resolve(event_dir, str(data["music"])) if data.get("music") else ""
+                except music.MusicError as exc:
+                    return self._error(exc, 400)
+                only = [k for k in (data.get("only") or []) if k in ("generique", "teaser", "clip")] or None
+                options = {"title": title, "subtitle": subtitle, "title_model": title_model,
+                           "music_path": music_path, "keep_sound": bool(data.get("keep_sound")),
+                           "photo": chosen[0]["path"] if use_clip else "",
+                           "animation": str(data.get("animation") or (anims[0]["id"] if anims else "")),
+                           "photo_box": chosen[0].get("box") if use_clip else None, "only": only}
+                name = os.path.basename(event_dir)
+                func = lambda j: studio.prepare_all(j, event_dir, **options)  # noqa: E731
             elif recipe == "sous-titres":
                 rel = str(data.get("rel") or "")
                 events.item_path(config.EVENTS_DIR, os.path.basename(event_dir), rel)   # chemin verifie

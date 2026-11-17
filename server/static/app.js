@@ -120,7 +120,10 @@ function showView(name) {
   $('#view-events').classList.toggle('hidden', name !== 'events');
   $('#view-event').classList.toggle('hidden', name !== 'event');
   $('#view-params').classList.toggle('hidden', name !== 'params');
-  if (name !== 'event') { $('#evd-player').pause(); $('#mt-player').pause(); }
+  if (name !== 'event') {
+    $('#evd-player').pause(); $('#mt-player').pause();
+    $('#gd-memo').classList.add('hidden'); $('#gd-journal').classList.add('hidden');
+  }
   if (name === 'events') { loadEvents(); loadParamsHint(); }
   if (name === 'params') loadParams();
 }
@@ -248,6 +251,8 @@ function renderEvents() {
       '<p class="ev-names" dir="auto">' + highlight(e.names, words) + '</p>' +
       (e.place ? '<p class="ev-place" dir="auto">📍 ' + highlight(e.place, words) + '</p>' : '') +
       (e.notes ? '<p class="ev-notes" dir="auto">' + highlight(e.notes, words) + '</p>' : '') +
+      (e.parcours && e.parcours.label ? '<span class="ev-stage s' + Number(e.parcours.step) +
+        (e.parcours.todo === 'fini' ? ' fini' : '') + '">' + escapeHtml(e.parcours.label) + '</span>' : '') +
       '<div class="ev-stats">' + escapeHtml(evStats(e)) + '</div>' +
       '<div class="ev-folders">' + folders + '</div>' +
       '<div class="btn-row ev-actions">' +
@@ -379,6 +384,7 @@ async function openDerush(id) {
   $('#mt-player-box').classList.add('hidden');
   if (other) { EVD.photo = ''; EVD.titled = false; }
   showPart(other ? 'video' : EVD.part);
+  guideOpened();
   await loadDerush();
   loadSources();
 }
@@ -417,6 +423,7 @@ async function loadDerush() {
     EVD.moments = data.moments || null;
     EVD.renders = data.renders || [];
     EVD.musics = data.musics || [];
+    EVD.parcours = data.parcours || null;
     const e = data.event;
     $('#evd-type').textContent = e.type_label;
     $('#evd-type').className = 'ev-type t-' + e.type;
@@ -428,6 +435,7 @@ async function loadDerush() {
     renderPhotos();
     renderMoments();
     renderMontage();
+    renderGuide();
   } catch (err) {
     toast(err.message, true);
   }

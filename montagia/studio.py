@@ -18,6 +18,7 @@ from __future__ import annotations
 import datetime
 import os
 import shutil
+import subprocess
 import time
 
 from . import animations, carton, effectcraft, effects, filmcraft, moments, music, rushes, tools, transcribe
@@ -70,6 +71,11 @@ RECIPES = {
         "label": "Détourage vidéo",
         "steps": ["EffectCraft : suivi de la personne (SAM 2.1) et rendu avec transparence",
                   "FilmCraft : ajout au projet de l'événement"],
+    },
+    "tout": {
+        "label": "Générique, teaser et clip 3D",
+        "steps": ["Générique des moments forts", "Teaser vertical", "Clip drone 3D",
+                  "Notification du Mac"],
     },
     "sous-titres": {
         "label": "Sous-titres d'un discours",
@@ -492,6 +498,54 @@ class _Scaled(object):
 
     def set_progress(self, value, step=""):
         self.job.set_progress(self.start + (self.end - self.start) * value, step)
+
+
+def notify(title: str, message: str) -> None:
+    """Notification du Mac (le photographe a pu quitter l'ecran pendant le travail)."""
+    script = 'on run argv\n display notification (item 2 of argv) with title (item 1 of argv) sound name "Glass"\nend run'
+    try:
+        subprocess.run(["osascript", "-e", script, title, message], capture_output=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def prepare_all(job, event_dir: str, title: str = "", subtitle: str = "",
+                title_model: str = effectcraft.DEFAULT_TITLE, music_path: str = "", keep_sound: bool = False,
+                photo: str = "", animation: str = "", photo_box=None, only=None) -> dict:
+    """Parcours guide, « Tout preparer » : generique, teaser, puis clip 3D (si une photo est
+    choisie), a la suite, sans les envoyer a FilmCraft (derniere etape du parcours). Un echec
+    n'arrete pas les suivants ; notification du Mac a la fin. only : les rendus a refaire."""
+    log = job.add_log
+    started = time.time()
+    common = {"title": title, "subtitle": subtitle, "title_model": title_model, "to_filmcraft": False}
+    plan = [("generique", "Générique", lambda j: generique(j, event_dir, music_path=music_path,
+                                                          keep_sound=keep_sound, **common)),
+            ("teaser", "Teaser vertical", lambda j: teaser(j, event_dir, music_path=music_path,
+                                                          keep_sound=keep_sound, **common))]
+    if photo and animation:
+        plan.append(("clip", "Clip 3D", lambda j: clip_drone(j, event_dir, photo, animation, box=photo_box,
+                                                            **common)))
+    if only:
+        plan = [p for p in plan if p[0] in only]
+    if not plan:
+        raise StudioError("Rien à préparer")
+    done, failed = {}, {}
+    for i, (key, label, func) in enumerate(plan):
+        stage = _Scaled(job, i / len(plan), (i + 1) / len(plan))
+        job.set_progress(i / len(plan), "%s (%d/%d)" % (label, i + 1, len(plan)))
+        log("— %s —" % label)
+        try:
+            done[key] = func(stage)
+        except Exception as exc:          # noqa: BLE001 - chaque rendu est rapporte, les suivants continuent
+            failed[key] = str(exc)
+            log("%s impossible : %s" % (label, exc))
+    minutes = (time.time() - started) / 60
+    if failed and not done:
+        notify("Rexo Studio", "Échec de la préparation : voyez le journal")
+        raise StudioError("Aucune vidéo n'a pu être faite : %s" % "; ".join(failed.values()))
+    notify("Rexo Studio", "%d vidéo(s) prête(s) en %.0f min%s" % (
+        len(done), minutes, " — %d en échec" % len(failed) if failed else ""))
+    return {"done": done, "failed": failed, "minutes": round(minutes, 1)}
 
 
 def finish_in_filmcraft(job, event_dir: str) -> dict:

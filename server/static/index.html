@@ -18,6 +18,7 @@
   </div>
   <div class="header-right">
     <div id="status-bar" class="status-bar"></div>
+    <button class="btn btn-sec btn-small" id="btn-expert" aria-pressed="false" title="Toutes les options : onglets Vidéo, Photo, Montage">Mode expert : non</button>
     <button class="btn btn-sec btn-small" id="btn-params" title="Votre studio : nom, contact, logo, carton de fin">⚙ Paramètres</button>
     <button class="btn btn-quit" id="btn-quit" title="Arrêter Rexo Studio et libérer la mémoire">⏻ Quitter</button>
   </div>
@@ -131,6 +132,12 @@
       <span class="tiny muted" id="evd-date"></span>
     </div>
     <button class="btn btn-sec btn-small" id="evd-open">📂 Ouvrir le dossier</button>
+  </div>
+
+  <!-- Parcours guide : un ecran a la fois (guide.js) ; le reste = mode expert -->
+  <div id="guide" class="guide">
+    <nav aria-label="Étapes de l'événement" class="gd-nav"><ol id="gd-steps" class="gd-steps"></ol></nav>
+    <div id="gd-screen" class="gd-screen"></div>
   </div>
 
   <nav class="evd-tabs" id="evd-tabs">
@@ -377,6 +384,20 @@
 
 <div id="toast" class="toast"></div>
 
+<!-- Note du parcours (une a la fois) et journal de l'evenement -->
+<div id="gd-memo" class="gd-memo hidden" role="status" aria-live="polite">
+  <span id="gd-memo-mark" class="mark"></span>
+  <span id="gd-memo-text" class="txt"></span>
+  <button type="button" class="btn btn-sec btn-small" id="gd-journal-btn" aria-expanded="false" aria-controls="gd-journal">Journal (<span id="gd-journal-count">0</span>)</button>
+</div>
+<aside id="gd-journal" class="gd-journal hidden" aria-label="Journal de l'événement">
+  <div class="gd-journal-head"><h3>Journal</h3>
+    <button type="button" class="btn btn-sec btn-small" id="gd-journal-close" aria-label="Fermer le journal">✕</button></div>
+  <ol id="gd-journal-list"></ol>
+  <p class="tiny muted">Les détails techniques restent dans le mode expert et le fichier journal.</p>
+</aside>
+
 <script src="/static/app.js"></script>
+<script src="/static/guide.js"></script>
 </body>
 </html>
