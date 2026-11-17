@@ -511,9 +511,9 @@ class Installer(object):
         check("Moteur vidéo", lambda: run([config.ffmpeg_bin(), "-hide_banner", "-version"], 60).split("\n")[0])
         check("Détourage Apple Vision", self._check_vision)
         if os.path.isfile(os.path.join(ROOT, "models", "ggml-small.bin")):
-            check("Sous-titres", lambda: run([os.path.join(ROOT, "bin", "whisper-cli"), "--help"], 60) and "prêt")
-        check("Icône sur le Bureau", lambda: run(["bash", os.path.join(ROOT, "scripts", "install_launcher.sh")], 300)
-              .strip().splitlines()[-1])
+            check("Sous-titres", lambda: (run([os.path.join(ROOT, "bin", "whisper-cli"), "--help"], 60), "prêt")[1])
+        check("Icône sur le Bureau", lambda: (run(["bash", os.path.join(ROOT, "scripts", "install_launcher.sh")], 300),
+                                              "« Rexo Studio » sur le Bureau")[1])
         self.final = {"verifications": checks, "ok": all(c["ok"] for c in checks)}
         return self.final
 

@@ -29,6 +29,9 @@ fi
 GGUF="models/${MONTAGIA_GGUF:-gemma-4-E2B-it-Q4_0.gguf}"
 if [ "${MONTAGIA_LLM_BACKEND:-auto}" != "ollama" ] && [ -x bin/llama-server ] && [ -f "$GGUF" ]; then
   echo "${GREEN}●${OFF} IA locale : llama.cpp ($(basename "$GGUF" .gguf))"
+elif ! command -v ollama >/dev/null 2>&1; then
+  # Poste installe sans le module « Assistant photo » (facultatif) : rien a lancer
+  echo "${DIM}●${OFF} Assistant photo non installé (module facultatif de la page d'installation)"
 else
   if ! curl -s --max-time 2 http://127.0.0.1:11434/api/version >/dev/null 2>&1; then
     echo "${ORANGE}Démarrage d'Ollama...${OFF}"
