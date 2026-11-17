@@ -13,16 +13,33 @@ TRASH="$HOME/.Trash"
 STAMP="$(date +%Y%m%d-%H%M%S)"
 ORANGE=$'\033[38;5;208m'; GREEN=$'\033[32m'; BOLD=$'\033[1m'; OFF=$'\033[0m'
 
+# Rexo Studio ouvert : on propose de le fermer (bouton Quitter de l'interface),
+# au lieu d'abandonner sans rien faire. 0 = ferme (ou deja ferme), 1 = reste ouvert.
+REXO_RUNNING="Applications/Rexo Studio/.*montagia"
+close_rexo() {
+  pgrep -f "$REXO_RUNNING" >/dev/null 2>&1 || return 0
+  local choice reply
+  choice="$(osascript -e "button returned of (display dialog \"Rexo Studio est ouvert.\n\nLe fermer pour $1 ?\" buttons {\"Annuler\", \"Fermer Rexo Studio\"} default button \"Fermer Rexo Studio\" with icon caution)" 2>/dev/null)"
+  [ "$choice" = "Fermer Rexo Studio" ] || return 1
+  reply="$(curl -s --max-time 10 -X POST -H "Content-Type: application/json" -d "{}" http://127.0.0.1:8080/api/quit)"
+  case "$reply" in
+    *"en cours"*)
+      osascript -e 'display alert "Rexo Studio travaille encore" message "Un traitement est en cours : attendez sa fin, puis relancez."' >/dev/null 2>&1
+      return 1 ;;
+  esac
+  for _ in $(seq 1 20); do
+    sleep 0.5
+    pgrep -f "$REXO_RUNNING" >/dev/null 2>&1 || return 0
+  done
+  pkill -TERM -f "$REXO_RUNNING" 2>/dev/null       # ne repond plus : arret demande au systeme
+  sleep 2
+  ! pgrep -f "$REXO_RUNNING" >/dev/null 2>&1
+}
+
 clear
 echo ""
 echo "  ${BOLD}${ORANGE}Rexo Studio${OFF}  —  désinstallation"
 echo "  ------------------------------------------------------------"
-
-if pgrep -f "Applications/Rexo Studio/.*montagia" >/dev/null 2>&1; then
-  echo "  Rexo Studio est ouvert : quittez-le (bouton Quitter), puis relancez ce programme."
-  read -r -p "  Appuyez sur Entrée pour fermer. " _
-  exit 1
-fi
 
 answer="$(osascript -e 'button returned of (display dialog "Désinstaller Rexo Studio ?\n\nL’application, ses modèles et son icône vont à la Corbeille (récupérables tant qu’elle n’est pas vidée).\n\nVos événements (mariages, photos, rushes) sont gardés, sauf si vous choisissez de les retirer aussi." buttons {"Annuler", "Garder mes événements", "Tout retirer"} default button "Garder mes événements" with icon caution)' 2>/dev/null)"
 case "$answer" in
@@ -32,6 +49,12 @@ case "$answer" in
     [ "$confirm" = "Oui, tout retirer" ] && keep=0 || keep=1 ;;
   *) echo "  Rien n'a été modifié."; exit 0 ;;
 esac
+
+if ! close_rexo "le désinstaller"; then
+  echo "  Rexo Studio est resté ouvert : rien n'a été modifié."
+  read -r -p "  Appuyez sur Entrée pour fermer. " _
+  exit 1
+fi
 
 move() {  # met $1 a la Corbeille s'il existe
   [ -e "$1" ] || return 0
