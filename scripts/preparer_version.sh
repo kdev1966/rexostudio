@@ -107,7 +107,8 @@ ok "Assemblé dans dist/stage"
 echo "== 5/5  Archive"
 ZIP="$ROOT/dist/RexoStudio-$VERSION-macOS.zip"
 rm -f "$ZIP" "$ZIP.sha256"
-ditto -c -k --sequesterRsrc --keepParent "$OUT" "$ZIP"
+find "$STAGE" -name .DS_Store -delete
+ditto -c -k --norsrc --noextattr --keepParent "$OUT" "$ZIP"
 ( cd "$ROOT/dist" && shasum -a 256 "$(basename "$ZIP")" > "$(basename "$ZIP").sha256" )
 rm -rf "$STAGE"
 ok "$(basename "$ZIP") : $(du -h "$ZIP" | cut -f1) — SHA-256 $(cut -d' ' -f1 "$ZIP.sha256")"
