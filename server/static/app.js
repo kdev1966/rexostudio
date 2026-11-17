@@ -1613,4 +1613,16 @@ $$('#pr-formats .filter').forEach((b) => b.addEventListener('click', async () =>
   try { refreshCardPreview(await api('/api/parametres')); } catch (err) { prMessage(err.message, 'err'); }
 }));
 
+$('#pr-uninstall').addEventListener('click', async () => {
+  const msg = $('#pr-uninstall-msg');
+  msg.style.color = '';
+  try {
+    await post('/api/desinstaller', {});
+    msg.textContent = 'Répondez à la fenêtre de désinstallation : Rexo Studio se fermera ensuite.';
+  } catch (err) {
+    msg.style.color = 'var(--err)';
+    msg.textContent = err.message;
+  }
+});
+
 loadParamsHint();

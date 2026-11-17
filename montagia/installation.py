@@ -12,6 +12,7 @@ decrits dans installation/composants.json (adresses, tailles, empreintes, licenc
 """
 from __future__ import annotations
 
+import fnmatch
 import hashlib
 import json
 import os
@@ -514,7 +515,10 @@ class Installer(object):
             check("Sous-titres", lambda: (run([os.path.join(ROOT, "bin", "whisper-cli"), "--help"], 60), "prêt")[1])
         check("Icône sur le Bureau", lambda: (run(["bash", os.path.join(ROOT, "scripts", "install_launcher.sh")], 300),
                                               "« Rexo Studio » sur le Bureau")[1])
-        self.final = {"verifications": checks, "ok": all(c["ok"] for c in checks)}
+        ok = all(c["ok"] for c in checks)
+        if ok:            # sinon on garde de quoi relancer l'installation
+            check("Fichiers téléchargés", lambda: tidy_downloads(os.environ.get("REXO_INSTALL_SOURCE", "")))
+        self.final = {"verifications": checks, "ok": ok}
         return self.final
 
     def _check_vision(self) -> str:
@@ -540,6 +544,27 @@ def run(cmd: list, timeout: float, env=None) -> str:
         tail = " | ".join((proc.stderr or proc.stdout or "").strip().splitlines()[-3:])
         raise InstallError("%s a échoué : %s" % (os.path.basename(cmd[0]), tail or proc.returncode))
     return proc.stdout
+
+
+def tidy_downloads(source: str) -> str:
+    """Rexo installe : le dossier decompresse et l'archive telechargee ne servent plus,
+    ils vont a la Corbeille (recuperables) pour qu'il ne reste qu'une icone. Seulement
+    s'ils sont bien ceux de Rexo Studio (installateur et app/VERSION dedans)."""
+    if not source or not os.path.isdir(source):
+        return "rien à ranger"
+    source = os.path.abspath(source)
+    if (not os.path.isfile(os.path.join(source, "Installer Rexo Studio.command"))
+            or not os.path.isfile(os.path.join(source, "app", "VERSION"))
+            or os.path.abspath(ROOT).startswith(source + os.sep)):
+        return "rien à ranger"
+    parent = os.path.dirname(source)
+    moved = [source]
+    for name in sorted(os.listdir(parent)):
+        if fnmatch.fnmatch(name, "RexoStudio-*macOS*.zip"):
+            moved.append(os.path.join(parent, name))
+    for path in moved:
+        to_trash(path)
+    return "archive et dossier décompressé rangés dans la Corbeille"
 
 
 def to_trash(path: str) -> None:

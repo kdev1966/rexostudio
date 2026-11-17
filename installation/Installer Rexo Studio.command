@@ -97,5 +97,7 @@ echo "  ${GREEN}●${OFF} La page d'installation s'ouvre dans votre navigateur."
 echo ""
 echo "  ${BOLD}Laissez cette fenêtre ouverte${OFF} jusqu'à la fin de l'installation."
 echo ""
+# Dossier decompresse : range a la Corbeille par la page une fois tout installe
+export REXO_INSTALL_SOURCE="$HERE"
 cd "$DEST" || fail "Dossier $DEST inaccessible"
 exec "$PY" -u -m montagia.installation

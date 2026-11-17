@@ -202,6 +202,39 @@ class StateCase(unittest.TestCase):
             self.assertTrue(installation.scan_system(manifest)["compatible"])
 
 
+class TidyCase(unittest.TestCase):
+    """Fin de l'installation : il ne reste que l'icone (archive et dossier a la Corbeille)."""
+
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(prefix="rexo-tidy-")
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        home = os.path.join(self.tmp, "home")
+        os.makedirs(os.path.join(home, ".Trash"))
+        p = mock.patch.dict(os.environ, {"HOME": home})
+        p.start()
+        self.addCleanup(p.stop)
+        self.downloads = os.path.join(home, "Downloads")
+        self.source = os.path.join(self.downloads, "Rexo Studio")
+        os.makedirs(os.path.join(self.source, "app"))
+        for rel in ("Installer Rexo Studio.command", "app/VERSION"):
+            with open(os.path.join(self.source, rel), "w") as fh:
+                fh.write("1.0.2")
+        for name in ("RexoStudio-1.0.2-macOS.zip", "RexoStudio-1.0.2-macOS (1).zip", "photos.zip"):
+            with open(os.path.join(self.downloads, name), "w") as fh:
+                fh.write("x")
+
+    def test_downloaded_archive_and_folder_go_to_trash(self):
+        self.assertIn("Corbeille", installation.tidy_downloads(self.source))
+        self.assertEqual(os.listdir(self.downloads), ["photos.zip"])          # rien d'autre n'est touche
+        self.assertEqual(len(os.listdir(os.path.join(os.environ["HOME"], ".Trash"))), 3)
+
+    def test_foreign_folder_is_left_alone(self):
+        os.remove(os.path.join(self.source, "app", "VERSION"))
+        self.assertEqual(installation.tidy_downloads(self.source), "rien à ranger")
+        self.assertEqual(installation.tidy_downloads(""), "rien à ranger")
+        self.assertEqual(len(os.listdir(self.downloads)), 4)
+
+
 class PageCase(unittest.TestCase):
     def test_page_server_refuses_foreign_requests(self):
         installation.Handler.manifest = installation.load_manifest()

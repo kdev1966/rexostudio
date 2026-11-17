@@ -26,6 +26,7 @@ from montagia import (ai, animations, assistant, carton, config, effectcraft, ef
 from montagia.jobs import MANAGER  # noqa: E402
 
 _FINAL_STATUSES = ("done", "error", "cancelled")
+UNINSTALLER = "Désinstaller Rexo Studio.command"     # a la racine de l'application installee
 
 
 class _Stage(object):
@@ -308,6 +309,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                 return self._api_params_logo()
             if route == "/api/parametres/apercu":
                 return self._api_params_preview()
+            if route == "/api/desinstaller":
+                return self._api_uninstall()
             if route == "/api/events/import":
                 return self._event_job("import", "Import de carte", _do_import)
             if route == "/api/events/analyze":
@@ -539,6 +542,18 @@ class StudioHandler(BaseHTTPRequestHandler):
         except (carton.CartonError, tools.CommandError) as exc:
             return self._error(exc)
         return self._json({"ok": True, "stamp": int(time.time() * 1000)})
+
+    def _api_uninstall(self):
+        """Lance le desinstalleur de l'application installee (ses propres fenetres
+        demandent confirmation, puis il ferme Rexo et range tout a la Corbeille)."""
+        script = os.path.join(config.PROJECT_DIR, UNINSTALLER)
+        if not os.path.isfile(script):
+            return self._error("Désinstallation possible seulement sur un Mac où Rexo Studio a été "
+                               "installé (pas depuis le dépôt de développement)", 409)
+        if MANAGER.busy():
+            return self._error("Un traitement est en cours : attendez la fin avant de désinstaller", 409)
+        subprocess.Popen(["open", script])
+        return self._json({"ok": True})
 
     def _api_params_image(self, query):
         """Logo ou apercu du carton : seulement ces deux fichiers du dossier des parametres."""

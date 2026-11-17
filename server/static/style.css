@@ -407,4 +407,6 @@ mark { background: #5a3a10; color: inherit; border-radius: 2px; }
 }
 .params-preview img { max-width: 100%; max-height: 70vh; display: block; }
 #pr-msg.ok { color: var(--ok); }
+.params-danger { grid-column: 1 / -1; border-color: #4a2a2a; }
+#pr-uninstall:hover { border-color: var(--err); color: var(--err); }
 #pr-msg.err { color: var(--err); }

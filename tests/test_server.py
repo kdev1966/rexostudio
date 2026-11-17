@@ -67,6 +67,13 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(self.request("GET", "/api/parametres/image?which=logo")[0], 404)
             self.assertEqual(self.request("GET", "/api/parametres/image?which=../parametres.json")[0], 404)
 
+    def test_uninstall_refused_outside_an_installed_copy(self):
+        with mock.patch.object(app.subprocess, "Popen") as popen:
+            status, body = self.request("POST", "/api/desinstaller", {})
+        self.assertEqual(status, 409)                       # depot de developpement
+        self.assertIn("installé", json.loads(body)["error"])
+        popen.assert_not_called()
+
     # -- B2 : flux SSE ---------------------------------------------------
     def test_events_of_finished_job_end_with_final_state(self):
         job = MANAGER.create("test")

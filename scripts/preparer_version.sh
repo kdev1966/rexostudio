@@ -6,7 +6,6 @@
 #
 # Contenu de l'archive (dossier « Rexo Studio ») :
 #   Installer Rexo Studio.command     double-clic (la 1re fois : clic droit -> Ouvrir)
-#   Désinstaller Rexo Studio.command
 #   LISEZMOI.txt
 #   app/   le code, la page d'installation, les outils compiles ici (rexo-segment,
 #          rexo-launcher, whisper-cli, llama-server) et Python 3.11 autonome : rien n'est compile
@@ -81,8 +80,10 @@ echo "$VERSION" > "$OUT/app/VERSION"
 curl -fsSL "$WHISPER_LICENSE" -o "$OUT/app/LICENCES/whisper.cpp.txt" || fail "Licence de whisper.cpp introuvable"
 curl -fsSL "$LLAMA_LICENSE" -o "$OUT/app/LICENCES/llama.cpp.txt" || fail "Licence de llama.cpp introuvable"
 cp "$OUT/app/runtime/python/lib/python3.11/LICENSE.txt" "$OUT/app/LICENCES/python.txt" 2>/dev/null || true
-mv "$OUT/app/installation/Installer Rexo Studio.command" "$OUT/app/installation/Désinstaller Rexo Studio.command" "$OUT/"
-cp "$OUT/Désinstaller Rexo Studio.command" "$OUT/app/"
+# A la racine : seulement l'installateur. Le desinstalleur vit dans l'application
+# (Rexo Studio > Parametres > Desinstaller) : le photographe n'a rien a chercher.
+mv "$OUT/app/installation/Installer Rexo Studio.command" "$OUT/"
+mv "$OUT/app/installation/Désinstaller Rexo Studio.command" "$OUT/app/"
 chmod +x "$OUT"/*.command "$OUT/app/"*.command "$OUT/app/start.sh" "$OUT/app/bin/"*
 cat > "$OUT/LISEZMOI.txt" <<TXT
 Rexo Studio $VERSION — installation
@@ -93,14 +94,16 @@ Rexo Studio $VERSION — installation
 2. Une page s'ouvre dans votre navigateur : suivez-la. Elle vérifie le Mac, vous
    laisse choisir ce qu'il faut installer, télécharge tout, puis pose l'icône
    « Rexo Studio » sur le Bureau.
-3. Gardez la fenêtre du Terminal ouverte pendant l'installation.
+3. Gardez la fenêtre du Terminal ouverte pendant l'installation. À la fin,
+   l'archive et ce dossier vont à la Corbeille : il ne reste que l'icône.
 
 Il faut un Mac Intel avec macOS 12 (Monterey) ou plus récent, et une connexion
 internet pendant l'installation. Ensuite, Rexo Studio travaille sans internet :
 aucune photo ni vidéo de vos clients ne quitte l'ordinateur.
 
-Pour retirer Rexo Studio : « Désinstaller Rexo Studio » (tout va à la Corbeille ;
-vos événements sont gardés sauf si vous choisissez de les retirer).
+Pour retirer Rexo Studio : ouvrez-le, puis ⚙ Paramètres > « Désinstaller Rexo
+Studio… » (tout va à la Corbeille ; vos événements sont gardés sauf si vous
+choisissez de les retirer).
 TXT
 ok "Assemblé dans dist/stage"
 
