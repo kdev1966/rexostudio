@@ -47,8 +47,10 @@ for m in mobilesam migan-512 depth-anything-v2-small; do
 done
 if [ "$keep" = 0 ]; then
   move "$DATA"
+  move "$HOME/Library/Application Support/Rexo Studio"     # parametres du studio et logo
 else
   echo "  Vos événements restent dans $DATA/Evenements"
+  echo "  Vos paramètres (studio, logo) restent pour une prochaine installation"
 fi
 echo ""
 echo "  Rexo Studio est désinstallé. Videz la Corbeille pour libérer la place."

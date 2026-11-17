@@ -389,3 +389,22 @@ mark { background: #5a3a10; color: inherit; border-radius: 2px; }
 .mt-music { display: flex; gap: 10px; align-items: flex-end; margin-bottom: 8px; }
 .mt-music .field { flex: 1; }
 .mt-music .btn { flex: none; margin-bottom: 1px; }
+
+/* Parametres du studio */
+.params-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; margin-top: 14px; }
+@media (max-width: 900px) { .params-grid { grid-template-columns: 1fr; } }
+.params-logo { display: flex; gap: 12px; align-items: center; }
+.params-logo-box {
+  width: 120px; height: 90px; border: 1px dashed var(--line); border-radius: var(--radius);
+  display: flex; align-items: center; justify-content: center; background: #000; overflow: hidden; flex: none;
+}
+.params-logo-box img { max-width: 100%; max-height: 100%; }
+.btn-col { display: flex; flex-direction: column; gap: 6px; align-items: flex-start; }
+.params-check { display: flex; gap: 8px; align-items: center; margin-top: 14px; }
+.params-preview {
+  margin-top: 12px; background: #000; border-radius: var(--radius); min-height: 200px;
+  display: flex; align-items: center; justify-content: center; overflow: hidden;
+}
+.params-preview img { max-width: 100%; max-height: 70vh; display: block; }
+#pr-msg.ok { color: var(--ok); }
+#pr-msg.err { color: var(--err); }

@@ -20,7 +20,7 @@ import os
 import shutil
 import time
 
-from . import animations, effectcraft, effects, filmcraft, moments, music, rushes, tools, transcribe
+from . import animations, carton, effectcraft, effects, filmcraft, moments, music, rushes, tools, transcribe
 
 CLIPS_DIR = os.path.join("06_Rendus", "Clips_3D")
 GENERIQUES_DIR = os.path.join("06_Rendus", "Generiques")
@@ -271,12 +271,23 @@ def generique(job, event_dir: str, count: int = 6, window: float = moments.WINDO
         if isinstance(exc, effectcraft.EffectCraftError):
             raise StudioError(str(exc)) from exc
         raise
+    _add_card(job, out, result)
     _add_music(job, out, music_path, parts, keep_sound, steps[2], result)
     job.set_progress(0.96, steps[3])
     result["filmcraft"] = _send_to_filmcraft(event_dir, out, "Génériques", log, to_filmcraft)
     result["path"] = os.path.relpath(out, event_dir)
     log("Générique enregistré : %s (%.0f s en tout)" % (result["path"], time.time() - started))
     return result
+
+
+def _add_card(job, out: str, result: dict) -> None:
+    """Carton de fin des Parametres (logo, studio, contact), avant la musique pour
+    qu'elle le couvre. Un echec n'efface pas la video : elle reste sans carton."""
+    result["carton"] = False
+    try:
+        result["carton"] = carton.append(out, log=job.add_log)
+    except (carton.CartonError, tools.CommandError) as exc:
+        job.add_log("Carton de fin impossible (%s) : la vidéo reste sans carton" % exc)
 
 
 def _add_music(job, out: str, music_path: str, parts: list, keep_sound: bool, step: str, result: dict) -> None:
@@ -360,6 +371,7 @@ def teaser(job, event_dir: str, count: int = 8, window: float = moments.WINDOW, 
         if isinstance(exc, effectcraft.EffectCraftError):
             raise StudioError(str(exc)) from exc
         raise
+    _add_card(job, out, result)
     _add_music(job, out, music_path, parts, keep_sound, steps[3], result)
     job.set_progress(0.96, steps[4])
     result["filmcraft"] = _send_to_filmcraft(event_dir, out, "Teasers", log, to_filmcraft)

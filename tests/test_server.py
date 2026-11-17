@@ -52,6 +52,21 @@ class ServerTest(unittest.TestCase):
         finally:
             conn.close()
 
+    # -- Parametres du studio ----------------------------------------------
+    def test_params_are_saved_and_only_their_images_are_served(self):
+        tmp = tempfile.mkdtemp(prefix="rexo-params-")
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with mock.patch.dict(os.environ, {"REXO_PARAMS_DIR": tmp}):
+            status, body = self.request("GET", "/api/parametres")
+            self.assertEqual(status, 200)
+            self.assertEqual((json.loads(body)["studio"], json.loads(body)["card"]), ("", False))
+            status, body = self.request("POST", "/api/parametres", {"studio": "Exemple", "telephone": "+216"})
+            self.assertEqual(status, 200)
+            self.assertTrue(json.loads(body)["card"])
+            self.assertEqual(self.request("POST", "/api/parametres", {"site": "x" * 81})[0], 400)
+            self.assertEqual(self.request("GET", "/api/parametres/image?which=logo")[0], 404)
+            self.assertEqual(self.request("GET", "/api/parametres/image?which=../parametres.json")[0], 404)
+
     # -- B2 : flux SSE ---------------------------------------------------
     def test_events_of_finished_job_end_with_final_state(self):
         job = MANAGER.create("test")

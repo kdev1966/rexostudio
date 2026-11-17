@@ -20,8 +20,9 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from montagia import (ai, animations, assistant, config, effectcraft, effects, events,  # noqa: E402
-                      filmcraft, moments, music, photocraft, rushes, studio, tools, trash)
+from montagia import (ai, animations, assistant, carton, config, effectcraft, effects,  # noqa: E402
+                      events, filmcraft, moments, music, parametres, photocraft, rushes, studio, tools,
+                      trash)
 from montagia.jobs import MANAGER  # noqa: E402
 
 _FINAL_STATUSES = ("done", "error", "cancelled")
@@ -78,6 +79,31 @@ def pick_folder(prompt: str, start: str) -> str:
         raise RuntimeError("Fenêtre du Finder impossible : %s" % (proc.stderr.strip() or proc.returncode))
     path = proc.stdout.strip()
     return path.rstrip("/") or ("/" if path else "")
+
+
+_PICK_FILE_SCRIPT = """on run argv
+    set previous to path to frontmost application as text
+    tell application "Finder"
+        activate
+        try
+            set chosen to choose file with prompt (item 1 of argv) of type {"public.png", "public.jpeg"} default location (POSIX file (item 2 of argv) as alias)
+        on error number -128
+            tell application previous to activate
+            return ""
+        end try
+    end tell
+    tell application previous to activate
+    return POSIX path of chosen
+end run"""
+
+
+def pick_image(prompt: str) -> str:
+    """Image PNG ou JPEG choisie dans la fenetre du Finder, ou "" si annule."""
+    proc = subprocess.run(["osascript", "-", prompt, os.path.expanduser("~")], input=_PICK_FILE_SCRIPT,
+                          text=True, capture_output=True, timeout=900)
+    if proc.returncode != 0:
+        raise RuntimeError("Fenêtre du Finder impossible : %s" % (proc.stderr.strip() or proc.returncode))
+    return proc.stdout.strip()
 
 
 def _do_moments(job, event_dir: str, data: dict) -> dict:
@@ -239,6 +265,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                 return self._api_events()
             if route == "/api/events/detail":
                 return self._api_event_detail(query)
+            if route == "/api/parametres":
+                return self._api_params()
+            if route == "/api/parametres/image":
+                return self._api_params_image(query)
             if route == "/api/sources":
                 return self._json({"sources": rushes.list_sources()})
             if route.startswith("/api/jobs/"):
@@ -272,6 +302,12 @@ class StudioHandler(BaseHTTPRequestHandler):
                 os.makedirs(config.MUSIC_DIR, exist_ok=True)
                 subprocess.Popen(["open", config.MUSIC_DIR])
                 return self._json({"ok": True, "path": config.MUSIC_DIR})
+            if route == "/api/parametres":
+                return self._api_params_save()
+            if route == "/api/parametres/logo":
+                return self._api_params_logo()
+            if route == "/api/parametres/apercu":
+                return self._api_params_preview()
             if route == "/api/events/import":
                 return self._event_job("import", "Import de carte", _do_import)
             if route == "/api/events/analyze":
@@ -457,6 +493,63 @@ class StudioHandler(BaseHTTPRequestHandler):
         finally:
             _PICK_LOCK.release()
         return self._json({"path": path})
+
+    # -- parametres du photographe (studio, contact, logo, carton de fin) -----
+    def _params_reply(self, data=None):
+        data = data or parametres.load()
+        return self._json(dict(data, card=parametres.has_card(data), folder=parametres.folder()))
+
+    def _api_params(self):
+        return self._params_reply()
+
+    def _api_params_save(self):
+        try:
+            data = parametres.save(self._body_json())
+        except parametres.ParametresError as exc:
+            return self._error(exc)
+        return self._params_reply(data)
+
+    def _api_params_logo(self):
+        """Logo choisi dans le Finder (copie dans les parametres), ou retire."""
+        if self._body_json().get("clear"):
+            return self._params_reply(parametres.clear_logo())
+        if not _PICK_LOCK.acquire(blocking=False):
+            return self._error("Une fenêtre du Finder est déjà ouverte", 409)
+        try:
+            path = pick_image("Logo du studio (PNG transparent de préférence)")
+        except (RuntimeError, subprocess.TimeoutExpired) as exc:
+            return self._error(exc, 500)
+        finally:
+            _PICK_LOCK.release()
+        if not path:
+            return self._params_reply()
+        try:
+            data = parametres.set_logo(path)
+        except parametres.ParametresError as exc:
+            return self._error(exc)
+        return self._params_reply(data)
+
+    def _api_params_preview(self):
+        """Image du carton de fin, telle qu'elle suivra le generique (16:9) ou le teaser (9:16)."""
+        vertical = bool(self._body_json().get("vertical"))
+        out = os.path.join(parametres.folder(), "apercu-carton.png")
+        os.makedirs(parametres.folder(), exist_ok=True)
+        try:
+            carton.preview(parametres.load(), out, *((540, 960) if vertical else (1280, 720)))
+        except (carton.CartonError, tools.CommandError) as exc:
+            return self._error(exc)
+        return self._json({"ok": True, "stamp": int(time.time() * 1000)})
+
+    def _api_params_image(self, query):
+        """Logo ou apercu du carton : seulement ces deux fichiers du dossier des parametres."""
+        which = (query.get("which") or [""])[0]
+        path = parametres.logo_path() if which == "logo" else (
+            os.path.join(parametres.folder(), "apercu-carton.png") if which == "apercu" else "")
+        if not path or not os.path.isfile(path):
+            return self._error("Image introuvable", 404)
+        with open(path, "rb") as fh:
+            body = fh.read()
+        return self._send(200, body, mimetypes.guess_type(path)[0] or "image/png", {"Cache-Control": "no-cache"})
 
     @staticmethod
     def _event_dir(event_id) -> str:

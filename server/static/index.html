@@ -18,6 +18,7 @@
   </div>
   <div class="header-right">
     <div id="status-bar" class="status-bar"></div>
+    <button class="btn btn-sec btn-small" id="btn-params" title="Votre studio : nom, contact, logo, carton de fin">⚙ Paramètres</button>
     <button class="btn btn-quit" id="btn-quit" title="Arrêter Rexo Studio et libérer la mémoire">⏻ Quitter</button>
   </div>
 </header>
@@ -55,9 +56,61 @@
     </div>
   </form>
 
+  <p id="params-hint" class="tiny ev-count hidden">Votre studio n'est pas encore renseigné :
+    <a href="#" id="params-hint-link">⚙ Paramètres</a> (nom, contact, logo pour le carton de fin).</p>
   <p id="ev-count" class="tiny muted ev-count"></p>
   <div id="ev-list" class="ev-grid"></div>
   <p id="ev-root" class="tiny muted ev-root"></p>
+</section>
+
+<!-- ============ PARAMETRES DU STUDIO ============ -->
+<section id="view-params" class="events-view hidden">
+  <div class="evd-head">
+    <button class="btn btn-sec btn-small" id="params-back">← Tous les événements</button>
+    <div class="evd-title"><h2>Paramètres du studio</h2></div>
+  </div>
+  <div class="params-grid">
+    <form id="params-form" class="card" autocomplete="off">
+      <h3>Votre studio</h3>
+      <p class="tiny muted">Ces informations restent sur cet ordinateur. Rexo Studio n'ajoute rien à vos vidéos
+        tant que vous ne les avez pas remplies.</p>
+      <label class="field"><span>Nom du studio</span>
+        <input type="text" id="pr-studio" dir="auto" maxlength="60" placeholder="ex : Studio Lumière"></label>
+      <label class="field"><span>Photographe</span>
+        <input type="text" id="pr-photographe" dir="auto" maxlength="60" placeholder="votre nom"></label>
+      <div class="row">
+        <label class="field"><span>Téléphone</span>
+          <input type="tel" id="pr-telephone" dir="ltr" maxlength="30" placeholder="+216 …"></label>
+        <label class="field"><span>Site ou Instagram</span>
+          <input type="text" id="pr-site" dir="ltr" maxlength="80" placeholder="instagram.com/…"></label>
+      </div>
+      <div class="field"><span>Logo</span>
+        <div class="params-logo">
+          <div class="params-logo-box" id="pr-logo-box"><span class="tiny muted">Aucun logo</span></div>
+          <div class="btn-col">
+            <button type="button" class="btn btn-sec btn-small" id="pr-logo-pick">Choisir le logo…</button>
+            <button type="button" class="btn btn-sec btn-small hidden" id="pr-logo-clear">Retirer le logo</button>
+            <span class="tiny muted">PNG transparent de préférence, ou JPEG</span>
+          </div>
+        </div>
+      </div>
+      <label class="params-check tiny"><input type="checkbox" id="pr-carton" checked>
+        Ajouter un carton de fin (logo et coordonnées) aux génériques et aux teasers</label>
+      <div class="btn-row">
+        <button type="submit" class="btn btn-primary" id="pr-save">Enregistrer</button>
+      </div>
+      <p class="tiny" id="pr-msg"></p>
+    </form>
+    <div class="card">
+      <h3>Carton de fin</h3>
+      <p class="tiny muted">Il suit la dernière image en fondu, reste 3,5 s, puis s'éteint au noir. La musique le couvre.</p>
+      <div class="ev-filters" id="pr-formats">
+        <button type="button" class="filter active" data-vertical="0">Générique 16:9</button>
+        <button type="button" class="filter" data-vertical="1">Teaser 9:16</button>
+      </div>
+      <div class="params-preview" id="pr-preview"><span class="tiny muted">Enregistrez pour voir l'aperçu</span></div>
+    </div>
+  </div>
 </section>
 
 <!-- ============ UN EVENEMENT : Video, Photo, Montage ============ -->
