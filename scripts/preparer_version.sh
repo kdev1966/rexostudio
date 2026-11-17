@@ -9,7 +9,7 @@
 #   Désinstaller Rexo Studio.command
 #   LISEZMOI.txt
 #   app/   le code, la page d'installation, les outils compiles ici (rexo-segment,
-#          whisper-cli, llama-server) et Python 3.11 autonome : rien n'est compile
+#          rexo-launcher, whisper-cli, llama-server) et Python 3.11 autonome : rien n'est compile
 #          chez le photographe, rien n'exige les outils de developpement d'Apple.
 # Les gros composants (modeles, ffmpeg, applications Craft) sont telecharges par la
 # page d'installation depuis leurs sources officielles (installation/composants.json).
@@ -42,14 +42,14 @@ ok "Tests"
 
 echo "== 2/5  Outils compilés (Mac Intel)"
 ./scripts/build_native.sh >/dev/null
-for tool in rexo-segment whisper-cli llama-server; do
+for tool in rexo-segment rexo-launcher whisper-cli llama-server; do
   [ -x "bin/$tool" ] || fail "bin/$tool absent : ./scripts/build_native.sh ou ./scripts/install_models.sh"
   file "bin/$tool" | grep -q "x86_64" || fail "bin/$tool n'est pas un binaire Mac Intel"
   if otool -L "bin/$tool" | tail -n +2 | grep -v -E "^\s+/(System|usr/lib)/" | grep -q .; then
     fail "bin/$tool dépend de bibliothèques hors du système"
   fi
 done
-ok "rexo-segment, whisper-cli, llama-server : autonomes"
+ok "rexo-segment, rexo-launcher, whisper-cli, llama-server : autonomes"
 
 echo "== 3/5  Python $PY_VERSION autonome"
 mkdir -p "$CACHE"
@@ -70,7 +70,7 @@ mkdir -p "$OUT/app/bin" "$OUT/app/runtime" "$OUT/app/LICENCES"
 git ls-files -z montagia server commun effects_worker vendor installation start.sh \
   scripts/install_launcher.sh scripts/make_icon.py scripts/effets-requirements.txt scripts/installer_animations.py \
   | xargs -0 -I{} ditto "{}" "$OUT/app/{}"
-cp bin/rexo-segment bin/whisper-cli bin/llama-server "$OUT/app/bin/"
+cp bin/rexo-segment bin/rexo-launcher bin/whisper-cli bin/llama-server "$OUT/app/bin/"
 tar -xzf "$TAR" -C "$OUT/app/runtime"
 rm -rf "$OUT/app/runtime/python/lib/python3.11/test" "$OUT/app/runtime/python/lib/python3.11/idlelib" \
        "$OUT/app/runtime/python/lib/python3.11/tkinter" "$OUT/app/runtime/python/lib/python3.11/turtledemo"

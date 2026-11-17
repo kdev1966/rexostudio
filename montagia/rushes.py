@@ -101,11 +101,21 @@ def save_state(event_dir: str, state: dict) -> None:
         os.replace(tmp, path)
 
 
+def _refused(err: OSError):
+    raise RushError(
+        "macOS refuse à Rexo Studio l'accès à %s. Ouvrez Réglages Système > Confidentialité et "
+        "sécurité > Fichiers et dossiers, autorisez « Rexo Studio », puis relancez l'import."
+        % (err.filename or "ce dossier")) from err
+
+
 def _walk(base: str, exts: set) -> list:
     """Fichiers de base (recursif) dont l'extension est dans exts, tries ;
-    fichiers et dossiers caches ignores."""
+    fichiers et dossiers caches ignores. Un dossier protege par macOS (Bureau,
+    Telechargements, carte memoire sans autorisation) leve une RushError claire
+    au lieu de paraitre vide."""
     found = []
-    for current, dirs, files in os.walk(base):
+    for current, dirs, files in os.walk(base, onerror=lambda err: _refused(err)
+                                        if isinstance(err, PermissionError) else None):
         dirs[:] = sorted(d for d in dirs if not d.startswith("."))
         for name in sorted(files):
             if not name.startswith(".") and os.path.splitext(name)[1].lower() in exts:

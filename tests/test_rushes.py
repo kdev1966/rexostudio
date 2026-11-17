@@ -48,6 +48,17 @@ class Base(unittest.TestCase):
 
 
 class ImportTest(Base):
+    def test_folder_refused_by_macos_says_so_instead_of_empty(self):
+        """Bureau ou carte sans autorisation (TCC) : message clair, pas « Aucune vidéo »."""
+        self.write("C0001.MP4", b"v" * 1000)
+        refused = PermissionError(1, "Operation not permitted", self.card)
+        with mock.patch.object(rushes.os, "walk",
+                               side_effect=lambda _base, onerror=None: onerror(refused) or iter(())), \
+                self.assertRaises(rushes.RushError) as ctx:
+            rushes.import_card(self.event, self.card)
+        self.assertIn("Confidentialité", str(ctx.exception))
+        self.assertIn(self.card, str(ctx.exception))
+
     def test_copies_videos_and_photos_verified_and_keeps_source(self):
         self.write("C0001.MP4", b"v" * 1000)
         self.write("DSC_0001.JPG", b"p" * 10)
