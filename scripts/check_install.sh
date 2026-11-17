@@ -14,6 +14,8 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 cd "$(dirname "$0")/.."
+# Python livre avec Rexo Studio (poste installe) en priorite
+[ -x runtime/python/bin/python3 ] && export PATH="$PWD/runtime/python/bin:$PATH"
 ROOT="$PWD"
 
 GREEN=$'\033[32m'; ORANGE=$'\033[38;5;208m'; RED=$'\033[31m'; OFF=$'\033[0m'

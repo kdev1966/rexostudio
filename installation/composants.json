@@ -1,0 +1,138 @@
+{
+  "format": "rexo-composants",
+  "version": 1,
+  "plateformes": ["macos-x86_64"],
+  "macos_minimum": "12.0",
+  "niveaux": {
+    "essentiel": {"titre": "Essentiel", "texte": "Import, dérushage, moments forts, sous-titres, détourage et retouche des photos."},
+    "studio": {"titre": "Studio", "texte": "Essentiel + générique, teaser vertical, clips 3D et montage final dans FilmCraft.", "recommande": true},
+    "complet": {"titre": "Complet", "texte": "Studio + PhotoCraft et les effets photo avancés (garder les mariés, effacer un objet, photo animée)."}
+  },
+  "composants": [
+    {
+      "id": "ffmpeg",
+      "titre": "Moteur vidéo (ffmpeg)",
+      "role": "Lire, mesurer et monter les vidéos, poser la musique.",
+      "niveau": "essentiel",
+      "type": "binaires_zip",
+      "taille": 52000000,
+      "licence": {"nom": "LGPL / GPL (ffmpeg)", "lien": "https://ffmpeg.org/legal.html"},
+      "fichiers": [
+        {"url": "https://evermeet.cx/ffmpeg/ffmpeg-9.0.2.zip", "membre": "ffmpeg", "dest": "bin/ffmpeg",
+         "sha256": "a45b462cf91ed89148ae218c4577e30896485d7a6792c3673bcf5f823fa01b63"},
+        {"url": "https://evermeet.cx/ffmpeg/ffprobe-9.0.2.zip", "membre": "ffprobe", "dest": "bin/ffprobe",
+         "sha256": "a29f8c2e03553223a8b480b1a1f04c42f680c138fa952c20086718a075db38cb"}
+      ]
+    },
+    {
+      "id": "whisper",
+      "titre": "Sous-titres (Whisper small)",
+      "role": "Transcrire un discours, en français et en tunisien.",
+      "niveau": "essentiel",
+      "type": "fichiers",
+      "taille": 488487065,
+      "licence": {"nom": "MIT (OpenAI Whisper, whisper.cpp)", "lien": "https://github.com/ggml-org/whisper.cpp/blob/master/LICENSE"},
+      "fichiers": [
+        {"url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin", "dest": "models/ggml-small.bin",
+         "taille": 487601967, "sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"},
+        {"url": "https://huggingface.co/ggml-org/whisper-vad/resolve/main/ggml-silero-v6.2.0.bin", "dest": "models/ggml-silero-v6.2.0.bin",
+         "taille": 885098, "sha256": "2aa269b785eeb53a82983a20501ddf7c1d9c48e33ab63a41391ac6c9f7fb6987"}
+      ]
+    },
+    {
+      "id": "lanceur",
+      "titre": "ArtCraft Launcher",
+      "role": "Le lanceur officiel de l'éditeur : il tient FilmCraft, EffectCraft et PhotoCraft à jour.",
+      "niveau": "studio",
+      "type": "app_dmg",
+      "taille": 21898455,
+      "licence": {"nom": "Apache-2.0 (gratuit, open source)", "lien": "https://github.com/storytold/craft-launcher"},
+      "app": {"nom": "ArtCraft Launcher", "bundle": "ai.storyteller.artcraft-launcher", "version_min": "0.19.2", "equipe": "DJ6XS33FX8"},
+      "fichiers": [
+        {"url": "https://github.com/storytold/craft-launcher/releases/download/v0.19.2/artcraft-launcher-0.19.2-macos-universal.dmg",
+         "taille": 21898455, "sha256": "be0e99010ba560dae33993619673d031683e35b21f0b36bd68dee990e21fd7cb"}
+      ]
+    },
+    {
+      "id": "effectcraft",
+      "titre": "EffectCraft",
+      "role": "Générique, teaser vertical, clips 3D avec les mariés, détourage vidéo.",
+      "niveau": "studio",
+      "type": "app_dmg",
+      "taille": 82579624,
+      "licence": {"nom": "Apache-2.0 (gratuit, open source)", "lien": "https://github.com/storytold/effectcraft"},
+      "app": {"nom": "EffectCraft", "bundle": "ai.storyteller.effectcraft", "version_min": "0.24.1", "equipe": "DJ6XS33FX8"},
+      "fichiers": [
+        {"url": "https://github.com/storytold/effectcraft/releases/download/v0.24.1/effectcraft-0.24.1-macos-universal.dmg",
+         "taille": 82579624, "sha256": "22d0111d1daaa7142ee6266a2b8174d2f4d375c4c12e0dfc40a04db3dfb35851"}
+      ]
+    },
+    {
+      "id": "filmcraft",
+      "titre": "FilmCraft",
+      "role": "Le montage final du film : rushes gardés, générique, teaser, étalonnage.",
+      "niveau": "studio",
+      "type": "app_dmg",
+      "taille": 118788917,
+      "licence": {"nom": "Apache-2.0 (gratuit, open source)", "lien": "https://github.com/storytold/filmcraft"},
+      "app": {"nom": "FilmCraft", "bundle": "ai.storyteller.filmcraft", "version_min": "0.20.1", "equipe": "DJ6XS33FX8"},
+      "fichiers": [
+        {"url": "https://github.com/storytold/filmcraft/releases/download/v0.20.1/filmcraft-0.20.1-macos-universal.dmg",
+         "taille": 118788917, "sha256": "5722f0f21ca96583ee27dfd88bae23e0a4a6ab87862a6c00082c88c5c759e75e"}
+      ]
+    },
+    {
+      "id": "sam2",
+      "titre": "Détourage vidéo (SAM 2.1 tiny)",
+      "role": "Modèle qu'EffectCraft utilise pour suivre une personne d'image en image.",
+      "niveau": "studio",
+      "type": "modele_effectcraft",
+      "requiert": ["effectcraft"],
+      "taille": 155908064,
+      "licence": {"nom": "Apache-2.0 (Meta SAM 2)", "lien": "https://github.com/facebookresearch/sam2/blob/main/LICENSE"},
+      "modele": "sam2.1-hiera-tiny",
+      "fichiers": [
+        {"url": "https://huggingface.co/facebook/sam2.1-hiera-tiny/resolve/de431c4043854a71d8101e17995dfe596bf101a5/model.safetensors",
+         "dest": "~/Library/Application Support/EffectCraft/models/sam2.1-hiera-tiny.safetensors",
+         "taille": 155908064, "sha256": "48c14467e5cf9e51870511feb72c89688e82dd74523142c0538b663e193ac2a7"}
+      ]
+    },
+    {
+      "id": "photocraft",
+      "titre": "PhotoCraft",
+      "role": "Retouche à la main, PSD à calques, cadre autour de la robe et de la traîne.",
+      "niveau": "complet",
+      "type": "app_dmg",
+      "taille": 274188048,
+      "licence": {"nom": "Apache-2.0 (gratuit, open source)", "lien": "https://github.com/storytold/photocraft"},
+      "app": {"nom": "PhotoCraft", "bundle": "ai.storyteller.photocraft", "version_min": "0.23.1", "equipe": "DJ6XS33FX8"},
+      "fichiers": [
+        {"url": "https://github.com/storytold/photocraft/releases/download/v0.23.1/photocraft-0.23.1-macos-universal.dmg",
+         "taille": 274188048, "sha256": "606a52917188c65dc71709781180a0e3244e0f3b7f40b2f5b80170e87364420d"}
+      ]
+    },
+    {
+      "id": "effets",
+      "titre": "Effets photo avancés",
+      "role": "Garder seulement les mariés, effacer un objet, photo animée en 3D (MobileSAM, MI-GAN, Depth Anything).",
+      "niveau": "complet",
+      "type": "effets",
+      "taille": 450000000,
+      "licence": {"nom": "Apache-2.0 / MIT (ONNX Runtime, OpenCV, modèles)", "lien": "https://github.com/microsoft/onnxruntime/blob/main/LICENSE"}
+    },
+    {
+      "id": "assistant",
+      "titre": "Assistant photo (IA Gemma 4 E2B)",
+      "role": "Comprendre une consigne écrite en français ou en tunisien (« fond flou et chaud sur toutes les photos »).",
+      "niveau": "option",
+      "type": "fichiers",
+      "taille": 2841481184,
+      "accord": "J'accepte les conditions d'utilisation de Gemma (Google).",
+      "licence": {"nom": "Conditions d'utilisation de Gemma", "lien": "https://ai.google.dev/gemma/terms"},
+      "fichiers": [
+        {"url": "https://huggingface.co/ggml-org/gemma-4-E2B-it-GGUF/resolve/main/gemma-4-E2B-it-Q4_0.gguf", "dest": "models/gemma-4-E2B-it-Q4_0.gguf",
+         "taille": 2841481184, "sha256": "8e30dff3ac4c8434c49a7036fa15564bdbb6044e42bf04550bf1a096ad7e6a52"}
+      ]
+    }
+  ]
+}

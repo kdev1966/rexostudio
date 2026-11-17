@@ -10,7 +10,14 @@ cd "$(dirname "$0")"
 
 GREEN=$'\033[32m'; ORANGE=$'\033[38;5;208m'; RED=$'\033[31m'; DIM=$'\033[2m'; OFF=$'\033[0m'
 
-PY="$(command -v python3)"
+# Python livre avec Rexo Studio (runtime/, poste installe), sinon celui du systeme
+# (depot de developpement). Sur un Mac neuf, /usr/bin/python3 n'est qu'un appel a
+# installer les outils de developpement d'Apple : on ne s'en sert pas.
+if [ -x runtime/python/bin/python3 ]; then
+  PY="$PWD/runtime/python/bin/python3"
+else
+  PY="$(command -v python3)"
+fi
 if [ -z "$PY" ]; then
   echo "${RED}Python 3 introuvable.${OFF}"
   exit 1

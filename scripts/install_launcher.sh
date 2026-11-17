@@ -14,6 +14,8 @@
 # ---------------------------------------------------------------------------
 set -eu
 cd "$(dirname "$0")/.."
+# Python livre avec Rexo Studio (poste installe) en priorite
+[ -x runtime/python/bin/python3 ] && export PATH="$PWD/runtime/python/bin:$PATH"
 PROJECT="$(pwd)"
 DEST="${1:-$HOME/Desktop}"
 APP="$DEST/Rexo Studio.app"

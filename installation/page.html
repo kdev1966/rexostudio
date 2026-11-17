@@ -1,0 +1,462 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Installation de Rexo Studio</title>
+<style>
+:root {
+  --bg: #0f1114; --bg2: #16191f; --card: #1b1f27; --line: #2a2f3a;
+  --txt: #e7eaf0; --muted: #8b93a4; --accent: #ff7b00; --accent2: #ff9d3d;
+  --ok: #35c48a; --warn: #f5b342; --err: #ef5f5f; --radius: 12px;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: radial-gradient(1200px 600px at 50% -200px, #23180d 0%, var(--bg) 60%); color: var(--txt);
+  font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; min-height: 100vh; }
+main { max-width: 980px; margin: 0 auto; padding: 28px 16px 60px; }
+.muted { color: var(--muted); }
+.tiny { font-size: 12.5px; }
+.hidden { display: none !important; }
+h1 { margin: 0; font-size: 28px; letter-spacing: -.01em; }
+h2 { font-size: 13px; text-transform: uppercase; letter-spacing: .08em; color: var(--accent); margin: 30px 0 10px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+.btn { border: 0; border-radius: 9px; padding: 11px 18px; font: inherit; font-weight: 650; cursor: pointer; }
+.btn:disabled { opacity: .4; cursor: not-allowed; }
+.btn-primary { background: var(--accent); color: #17191e; }
+.btn-primary:hover:not(:disabled) { background: var(--accent2); }
+.btn-sec { background: #2a303c; color: var(--txt); border: 1px solid var(--line); }
+.btn-big { font-size: 17px; padding: 15px 26px; }
+
+/* En-tete : clap de cinema anime */
+.head { display: flex; align-items: center; gap: 18px; }
+.clap { width: 64px; height: 56px; position: relative; flex: none; }
+.clap .base { position: absolute; bottom: 0; left: 0; right: 0; height: 38px; background: #22262f; border-radius: 6px;
+  border: 2px solid #3a404d; }
+.clap .base::after { content: "REXO"; position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800;
+  letter-spacing: .12em; font-size: 12px; color: var(--accent); }
+.clap .top { position: absolute; top: 4px; left: 0; right: 0; height: 13px; border-radius: 4px; transform-origin: 4px 12px;
+  background: repeating-linear-gradient(-45deg, #f0f0f0 0 8px, #22262f 8px 16px); }
+body.working .clap .top { animation: clap 1.6s ease-in-out infinite; }
+@keyframes clap { 0%, 70%, 100% { transform: rotate(0); } 80% { transform: rotate(-24deg); } 90% { transform: rotate(0); } }
+
+/* Etapes */
+.steps { display: flex; gap: 8px; margin: 22px 0 6px; flex-wrap: wrap; }
+.step { flex: 1; min-width: 140px; padding: 10px 12px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line);
+  color: var(--muted); font-size: 13px; }
+.step b { display: block; color: var(--txt); font-size: 14px; }
+.step.on { border-color: var(--accent); }
+.step.on b { color: var(--accent); }
+.step.done b::after { content: " ✓"; color: var(--ok); }
+
+/* Scan */
+.sys { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; }
+.sys .card { padding: 12px 14px; }
+.sys .v { font-size: 17px; font-weight: 650; }
+.alert { border-radius: 10px; padding: 10px 14px; margin-top: 10px; font-size: 14px; }
+.alert.err { background: #2a1616; border: 1px solid #5a2a2a; color: #ffc0c0; }
+.alert.warn { background: #2a2214; border: 1px solid #5a4a26; color: #ffdca0; }
+.scanning { display: flex; align-items: center; gap: 12px; }
+.radar { width: 26px; height: 26px; border-radius: 50%; border: 3px solid #3a404d; border-top-color: var(--accent);
+  animation: spin 0.9s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Niveaux */
+.levels { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+@media (max-width: 720px) { .levels { grid-template-columns: 1fr; } }
+.level { text-align: left; cursor: pointer; background: var(--card); color: var(--txt); border: 2px solid var(--line);
+  border-radius: var(--radius); padding: 14px; font: inherit; position: relative; }
+.level.active { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(255, 123, 0, .15); }
+.level .t { font-weight: 700; font-size: 17px; }
+.level .s { color: var(--accent2); font-weight: 650; margin: 2px 0 6px; }
+.level .badge { position: absolute; top: 10px; right: 10px; font-size: 11px; background: var(--accent); color: #17191e;
+  border-radius: 20px; padding: 2px 8px; font-weight: 700; }
+
+/* Composants */
+.comps { display: flex; flex-direction: column; gap: 8px; }
+.comp { display: grid; grid-template-columns: 28px 1fr auto; gap: 12px; align-items: center; padding: 12px 14px; }
+.comp.off { opacity: .45; }
+.dot { width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-size: 13px; font-weight: 800; }
+.dot.installe { background: #16241f; color: var(--ok); border: 2px solid var(--ok); }
+.dot.manquant { border: 2px solid var(--muted); }
+.dot.ancien, .dot.attente { border: 2px solid var(--warn); color: var(--warn); }
+.dot.erreur { background: #2a1616; border: 2px solid var(--err); color: var(--err); }
+.dot.encours { border: 3px solid #3a404d; border-top-color: var(--accent); animation: spin .8s linear infinite; }
+.comp .name { font-weight: 650; }
+.comp .role { color: var(--muted); font-size: 13px; }
+.comp .lic { font-size: 12px; color: var(--muted); }
+.comp .lic a { color: var(--muted); }
+.comp .side { text-align: right; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.comp .accord { display: flex; gap: 6px; align-items: center; font-size: 12.5px; margin-top: 4px; color: var(--txt); }
+.comp .accord input { accent-color: var(--accent); }
+.mini { height: 5px; background: #262c37; border-radius: 4px; overflow: hidden; margin-top: 6px; }
+.mini > div { height: 100%; width: 0; background: var(--accent); transition: width .4s; }
+
+/* Panneau de progression */
+.now { padding: 22px; position: relative; overflow: hidden; }
+.now .what { font-size: 19px; font-weight: 700; }
+.now .pct { font-size: 44px; font-weight: 800; letter-spacing: -.02em; color: var(--accent); line-height: 1; }
+.now .row { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.bigbar { height: 16px; background: #262c37; border-radius: 9px; overflow: hidden; margin: 14px 0 8px; position: relative; }
+.bigbar > div { height: 100%; width: 0; border-radius: 9px; transition: width .5s ease;
+  background: repeating-linear-gradient(-45deg, var(--accent) 0 14px, var(--accent2) 14px 28px);
+  background-size: 40px 40px; animation: stripes 1s linear infinite; }
+.bigbar.indet > div { width: 35% !important; animation: stripes 1s linear infinite, sweep 1.6s ease-in-out infinite; }
+@keyframes stripes { to { background-position: 40px 0; } }
+@keyframes sweep { 0% { transform: translateX(-100%); } 100% { transform: translateX(290%); } }
+.stats { display: flex; gap: 22px; flex-wrap: wrap; font-size: 14px; color: var(--muted); }
+.stats b { color: var(--txt); }
+.overall { margin-top: 14px; font-size: 13px; color: var(--muted); }
+.overall .bigbar { height: 8px; margin: 6px 0 0; }
+.overall .bigbar > div { animation: none; background: var(--ok); }
+/* Pellicule qui defile pendant l'attente */
+.film { position: absolute; left: 0; right: 0; bottom: 0; height: 10px; opacity: .35;
+  background: repeating-linear-gradient(90deg, transparent 0 10px, #3a404d 10px 18px); animation: film 1.2s linear infinite; }
+@keyframes film { to { background-position: 18px 0; } }
+.tip { margin-top: 16px; padding: 12px 14px; border-radius: 10px; background: var(--bg2); border: 1px solid var(--line);
+  min-height: 52px; transition: opacity .5s; }
+.tip b { color: var(--accent2); }
+
+/* Fin */
+.checks { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 16px; }
+.check { display: flex; gap: 10px; }
+.check .k { font-weight: 800; }
+.check.ok .k { color: var(--ok); }
+.check.ko .k { color: var(--err); }
+.done-hero { text-align: center; padding: 28px 18px; }
+.done-hero .big { font-size: 54px; animation: pop .6s ease-out; }
+@keyframes pop { 0% { transform: scale(.3); opacity: 0; } 70% { transform: scale(1.15); } 100% { transform: scale(1); opacity: 1; } }
+.confetti { position: fixed; top: -12px; width: 9px; height: 14px; border-radius: 2px; pointer-events: none; z-index: 5;
+  animation: fall linear forwards; }
+@keyframes fall { to { transform: translateY(105vh) rotate(720deg); opacity: .8; } }
+.actions { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 16px; }
+footer { margin-top: 36px; font-size: 12px; color: var(--muted); text-align: center; }
+</style>
+</head>
+<body>
+<main>
+  <div class="head">
+    <div class="clap" aria-hidden="true"><div class="top"></div><div class="base"></div></div>
+    <div>
+      <h1>Installation de Rexo Studio</h1>
+      <div class="muted">Dérushage et post-production des mariages, assistés par IA, tout sur cet ordinateur · <span id="version"></span></div>
+    </div>
+  </div>
+
+  <div class="steps" id="steps">
+    <div class="step on" data-s="1"><b>1 · Votre Mac</b>vérification</div>
+    <div class="step" data-s="2"><b>2 · Votre choix</b>ce qu'il faut installer</div>
+    <div class="step" data-s="3"><b>3 · Installation</b>téléchargements</div>
+    <div class="step" data-s="4"><b>4 · Terminé</b>icône sur le Bureau</div>
+  </div>
+
+  <!-- 1. Scan -->
+  <h2>Votre Mac</h2>
+  <div id="scanning" class="card scanning"><div class="radar"></div><div>Rexo examine ce Mac : système, mémoire, place libre, logiciels déjà présents…</div></div>
+  <div id="sys" class="sys hidden"></div>
+  <div id="sys-alerts"></div>
+
+  <!-- 2. Choix -->
+  <section id="choice" class="hidden">
+    <h2>Ce que vous voulez faire avec Rexo Studio</h2>
+    <div class="levels" id="levels"></div>
+    <h2>Ce qui va être installé</h2>
+    <p class="muted tiny">Tout vient des sites officiels ; chaque fichier est vérifié par son empreinte avant d'être installé. Les applications Craft sont gratuites (licence Apache-2.0).</p>
+    <div class="comps" id="comps"></div>
+    <div class="actions">
+      <button class="btn btn-primary btn-big" id="go">Tout installer</button>
+      <span class="muted" id="go-info"></span>
+    </div>
+  </section>
+
+  <!-- 3. Progression -->
+  <section id="progress" class="hidden">
+    <h2>Installation en cours</h2>
+    <div class="card now">
+      <div class="row">
+        <div><div class="muted tiny" id="now-count"></div><div class="what" id="now-what">Préparation…</div><div class="muted" id="now-msg"></div></div>
+        <div class="pct" id="now-pct">0 %</div>
+      </div>
+      <div class="bigbar" id="now-bar"><div></div></div>
+      <div class="stats"><span>Reçu <b id="now-done">–</b></span><span>Vitesse <b id="now-speed">–</b></span><span>Temps restant <b id="now-eta">–</b></span></div>
+      <div class="overall">Ensemble de l'installation : <span id="all-txt"></span><div class="bigbar"><div id="all-bar"></div></div></div>
+      <div class="tip" id="tip"></div>
+      <div class="film"></div>
+    </div>
+    <div class="actions"><button class="btn btn-sec" id="stop">Arrêter</button>
+      <span class="muted tiny">Vous pouvez arrêter et reprendre plus tard : les téléchargements reprennent où ils en étaient.</span></div>
+  </section>
+
+  <!-- 4. Fin -->
+  <section id="end" class="hidden">
+    <div class="card done-hero">
+      <div class="big" id="end-icon">🎬</div>
+      <h1 id="end-title">Rexo Studio est prêt</h1>
+      <p class="muted" id="end-text">L'icône « Rexo Studio » est sur votre Bureau.</p>
+      <div class="checks" id="checks"></div>
+      <div class="actions" style="justify-content:center">
+        <button class="btn btn-primary btn-big" id="open">Ouvrir Rexo Studio</button>
+        <button class="btn btn-sec" id="close">Fermer l'installation</button>
+      </div>
+    </div>
+  </section>
+
+  <footer>Rexo Studio · Studio Zied Namsia · rien de vos photos ni de vos vidéos ne quitte cet ordinateur</footer>
+</main>
+
+<script>
+'use strict';
+const $ = (s) => document.querySelector(s);
+const ST = { scan: null, level: 'studio', extras: new Set(), accords: new Set(), running: false, total: 0, queued: [] };
+const TIPS = [
+  '<b>Le saviez-vous ?</b> Rexo Studio repère seul les rushes flous, tremblés ou trop sombres.',
+  '<b>Moments forts :</b> le meilleur passage de chaque rush gardé, prêt pour le générique.',
+  '<b>Teaser vertical :</b> un rush horizontal est recadré sur les mariés pour Instagram et TikTok.',
+  '<b>Sous-titres :</b> un discours en tunisien ou en français est transcrit sur cet ordinateur.',
+  '<b>Détourage :</b> un clic sur une photo et les mariés sont détourés, robe et traîne comprises.',
+  '<b>Clips 3D :</b> les mariés placés dans un patio andalou, filmés par une caméra drone.',
+  '<b>Musique :</b> elle démarre là où le morceau prend de l’énergie, et baisse quand on parle.',
+  '<b>Confidentialité :</b> aucune photo de vos clients ne part sur internet.',
+];
+
+function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function size(b) {
+  if (!b) return '–';
+  const u = ['o', 'Ko', 'Mo', 'Go']; let i = 0, n = b;
+  while (n >= 1024 && i < 3) { n /= 1024; i++; }
+  return (i >= 2 ? n.toFixed(i === 3 ? 1 : 0) : Math.round(n)).toString().replace('.', ',') + ' ' + u[i];
+}
+function duration(s) {
+  if (!isFinite(s) || s <= 0) return '–';
+  if (s < 60) return Math.ceil(s) + ' s';
+  if (s < 3600) return Math.round(s / 60) + ' min';
+  return Math.floor(s / 3600) + ' h ' + String(Math.round((s % 3600) / 60)).padStart(2, '0');
+}
+async function api(path, body) {
+  const opt = body === undefined ? {} : { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) };
+  const r = await fetch(path, opt);
+  const d = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(d.erreur || ('Erreur ' + r.status));
+  return d;
+}
+function step(n) {
+  document.querySelectorAll('.step').forEach((s) => {
+    const k = +s.dataset.s;
+    s.classList.toggle('on', k === n);
+    s.classList.toggle('done', k < n);
+  });
+}
+
+/* -- 1. scan -------------------------------------------------------- */
+async function scan() {
+  const t0 = Date.now();
+  try {
+    ST.scan = await api('/api/scan');
+  } catch (e) {
+    $('#scanning').innerHTML = '<div class="alert err">' + esc(e.message) + '</div>';
+    return;
+  }
+  // Laisse le temps de voir que le Mac est examine
+  await new Promise((r) => setTimeout(r, Math.max(0, 1400 - (Date.now() - t0))));
+  const s = ST.scan.systeme;
+  $('#version').textContent = 'version ' + ST.scan.version;
+  $('#scanning').classList.add('hidden');
+  const cards = [
+    ['Système', s.macos ? 'macOS ' + s.macos : 'inconnu'],
+    ['Processeur', s.architecture === 'x86_64' ? 'Intel' : s.architecture],
+    ['Mémoire', s.memoire ? Math.round(s.memoire / 1073741824) + ' Go' : '–'],
+    ['Place libre', size(s.libre)],
+  ];
+  $('#sys').innerHTML = cards.map((c) => '<div class="card"><div class="muted tiny">' + c[0] + '</div><div class="v">' + esc(c[1]) + '</div></div>').join('');
+  $('#sys').classList.remove('hidden');
+  $('#sys-alerts').innerHTML = s.problemes.map((p) => '<div class="alert err">✕ ' + esc(p) + '</div>').join('') +
+    s.avertissements.map((p) => '<div class="alert warn">! ' + esc(p) + '</div>').join('');
+  if (!s.compatible) return;
+  // Niveau propose : celui deja atteint si un niveau superieur est installe
+  step(2);
+  $('#choice').classList.remove('hidden');
+  renderLevels();
+  renderComps();
+}
+
+/* -- 2. choix ------------------------------------------------------- */
+const ORDER = ['essentiel', 'studio', 'complet'];
+function inLevel(c) {
+  if (c.niveau === 'option') return ST.extras.has(c.id);
+  return ORDER.indexOf(c.niveau) <= ORDER.indexOf(ST.level);
+}
+function todo() { return ST.scan.composants.filter((c) => inLevel(c) && c.etat !== 'installe'); }
+function renderLevels() {
+  const comps = ST.scan.composants;
+  $('#levels').innerHTML = ORDER.map((k) => {
+    const lv = ST.scan.niveaux[k];
+    const bytes = comps.filter((c) => c.niveau !== 'option' && ORDER.indexOf(c.niveau) <= ORDER.indexOf(k) && c.etat !== 'installe')
+      .reduce((t, c) => t + c.taille, 0);
+    return '<button class="level' + (ST.level === k ? ' active' : '') + '" data-k="' + k + '">' +
+      (lv.recommande ? '<span class="badge">conseillé</span>' : '') +
+      '<div class="t">' + esc(lv.titre) + '</div><div class="s">' + (bytes ? size(bytes) + ' à télécharger' : 'déjà installé') + '</div>' +
+      '<div class="muted tiny">' + esc(lv.texte) + '</div></button>';
+  }).join('');
+}
+function renderComps() {
+  const tasks = {};
+  (ST.etat ? ST.etat.taches : []).forEach((t) => { tasks[t.id] = t; });
+  $('#comps').innerHTML = ST.scan.composants.map((c) => {
+    const on = inLevel(c) || c.niveau === 'option';
+    const t = tasks[c.id];
+    let cls = c.etat, mark = c.etat === 'installe' ? '✓' : c.etat === 'ancien' || c.etat === 'attente' ? '!' : '';
+    let side = c.etat === 'installe' ? 'installé' + (c.detail ? ' · ' + esc(c.detail) : '') : size(c.taille);
+    if (t && ['attente', 'telechargement', 'verification', 'installation'].includes(t.phase)) {
+      cls = t.phase === 'attente' ? 'manquant' : 'encours'; mark = '';
+      side = t.phase === 'attente' ? 'en attente' : (t.total ? Math.floor(100 * t.fait / t.total) + ' %' : '…');
+    } else if (t && t.phase === 'erreur') { cls = 'erreur'; mark = '✕'; side = 'à relancer'; }
+    else if (t && t.phase === 'termine') { cls = 'installe'; mark = '✓'; side = 'installé'; }
+    const option = c.niveau === 'option'
+      ? '<label class="accord"><input type="checkbox" data-opt="' + c.id + '"' + (ST.extras.has(c.id) ? ' checked' : '') + '> Ajouter ce module</label>' +
+        (c.accord ? '<label class="accord"><input type="checkbox" data-acc="' + c.id + '"' + (ST.accords.has(c.id) ? ' checked' : '') + '> ' + esc(c.accord) + '</label>' : '')
+      : '';
+    const bar = t && t.total && ['telechargement', 'verification', 'installation'].includes(t.phase)
+      ? '<div class="mini"><div style="width:' + (100 * t.fait / t.total) + '%"></div></div>' : '';
+    const err = t && t.phase === 'erreur' ? '<div class="tiny" style="color:var(--err)">' + esc(t.erreur) + '</div>' : '';
+    const detail = c.etat !== 'installe' && c.detail ? '<div class="tiny" style="color:var(--warn)">' + esc(c.detail) + '</div>' : '';
+    return '<div class="card comp' + (on ? '' : ' off') + '"><div class="dot ' + cls + '">' + mark + '</div><div>' +
+      '<div class="name">' + esc(c.titre) + '</div><div class="role">' + esc(c.role) + '</div>' +
+      '<div class="lic">Licence : <a href="' + esc(c.licence.lien) + '" target="_blank" rel="noopener">' + esc(c.licence.nom) + '</a></div>' +
+      detail + option + err + bar + '</div><div class="side">' + side + '</div></div>';
+  }).join('');
+  const list = todo();
+  const bytes = list.reduce((t, c) => t + c.taille, 0);
+  $('#go').disabled = ST.running;
+  $('#go').textContent = list.length ? 'Tout installer' : 'Terminer l’installation';
+  $('#go-info').textContent = list.length ? list.length + ' élément(s), ' + size(bytes) + ' à télécharger' : 'Tout est déjà installé.';
+}
+$('#levels').addEventListener('click', (e) => {
+  const b = e.target.closest('.level');
+  if (!b || ST.running) return;
+  ST.level = b.dataset.k; renderLevels(); renderComps();
+});
+$('#comps').addEventListener('change', (e) => {
+  const o = e.target.dataset.opt, a = e.target.dataset.acc;
+  if (o) { e.target.checked ? ST.extras.add(o) : ST.extras.delete(o); }
+  if (a) { e.target.checked ? ST.accords.add(a) : ST.accords.delete(a); }
+  renderComps();
+});
+
+/* -- 3. installation ------------------------------------------------ */
+$('#go').addEventListener('click', async () => {
+  const list = todo();
+  if (!list.length) { finish(); return; }
+  const needs = list.find((c) => c.accord && !ST.accords.has(c.id));
+  if (needs) { alert('Cochez l’accord de licence de « ' + needs.titre + ' » avant de l’installer.'); return; }
+  try {
+    await api('/api/installer', { ids: list.map((c) => c.id), accords: Array.from(ST.accords) });
+  } catch (e) { alert(e.message); return; }
+  ST.running = true; ST.total = list.reduce((t, c) => t + c.taille, 0); ST.queued = list.map((c) => c.id);
+  document.body.classList.add('working');
+  step(3);
+  $('#progress').classList.remove('hidden');
+  $('#progress').scrollIntoView({ behavior: 'smooth' });
+  poll();
+});
+$('#stop').addEventListener('click', () => api('/api/arreter', {}).catch(() => {}));
+
+let tipIndex = 0;
+function rotateTip() {
+  const el = $('#tip');
+  el.style.opacity = 0;
+  setTimeout(() => { el.innerHTML = TIPS[tipIndex++ % TIPS.length]; el.style.opacity = 1; }, 450);
+}
+rotateTip();
+setInterval(() => { if (ST.running) rotateTip(); }, 7000);
+
+async function poll() {
+  let e;
+  try { e = await api('/api/etat'); } catch (err) { setTimeout(poll, 1500); return; }
+  ST.etat = e;
+  const tasks = e.taches.filter((t) => ST.queued.includes(t.id));
+  const cur = tasks.find((t) => t.id === e.en_cours) || tasks.find((t) => t.phase === 'attente');
+  const doneCount = tasks.filter((t) => t.phase === 'termine').length;
+  const sizes = {}; ST.scan.composants.forEach((c) => { sizes[c.id] = c.taille; });
+  let doneBytes = 0;
+  tasks.forEach((t) => {
+    if (t.phase === 'termine') doneBytes += sizes[t.id];
+    else if (t.phase === 'telechargement' && t.total) doneBytes += sizes[t.id] * Math.min(1, t.fait / t.total);
+    else if (['verification', 'installation'].includes(t.phase)) doneBytes += sizes[t.id] * 0.97;
+  });
+  $('#all-txt').textContent = doneCount + ' sur ' + tasks.length + ' · ' + size(doneBytes) + ' sur ' + size(ST.total);
+  $('#all-bar').style.width = (ST.total ? 100 * doneBytes / ST.total : 0) + '%';
+  if (cur) {
+    const idx = tasks.indexOf(cur) + 1;
+    $('#now-count').textContent = 'Élément ' + idx + ' sur ' + tasks.length;
+    $('#now-what').textContent = cur.titre;
+    const phase = { attente: 'En attente', telechargement: 'Téléchargement', verification: 'Vérification de l’empreinte', installation: 'Installation' }[cur.phase] || '';
+    $('#now-msg').textContent = cur.message && cur.message !== phase ? phase + ' · ' + cur.message : phase;
+    const known = cur.total > 0;
+    const pct = known ? Math.floor(100 * cur.fait / cur.total) : 0;
+    $('#now-pct').textContent = known ? pct + ' %' : '…';
+    $('#now-bar').classList.toggle('indet', !known);
+    $('#now-bar > div').style.width = pct + '%';
+    const dl = cur.phase === 'telechargement';
+    $('#now-done').textContent = dl ? size(cur.fait) + (cur.total ? ' sur ' + size(cur.total) : '') : '–';
+    $('#now-speed').textContent = dl && cur.vitesse ? size(cur.vitesse) + '/s' : '–';
+    $('#now-eta').textContent = dl && cur.vitesse && cur.total ? duration((cur.total - cur.fait) / cur.vitesse) : '–';
+  }
+  renderComps();
+  if (e.occupe) { setTimeout(poll, 700); return; }
+  ST.running = false;
+  document.body.classList.remove('working');
+  const failed = tasks.filter((t) => t.phase === 'erreur');
+  // L'etat reel du Mac fait foi apres l'installation
+  try { ST.scan = await api('/api/scan'); } catch (err) { /* garde l'ancien */ }
+  renderLevels(); renderComps();
+  if (failed.length) {
+    $('#now-what').textContent = failed.length + ' élément(s) à relancer';
+    $('#now-msg').textContent = failed.map((t) => t.titre + ' : ' + t.erreur).join(' · ');
+    $('#now-pct').textContent = '!';
+    $('#choice').scrollIntoView({ behavior: 'smooth' });
+    return;
+  }
+  finish();
+}
+
+/* -- 4. fin --------------------------------------------------------- */
+async function finish() {
+  step(4);
+  $('#progress').classList.add('hidden');
+  $('#end').classList.remove('hidden');
+  $('#end-title').textContent = 'Dernières vérifications…';
+  $('#end-text').textContent = 'Rexo Studio essaie chacun de ses outils et pose son icône sur le Bureau.';
+  document.body.classList.add('working');
+  let r;
+  try { r = await api('/api/terminer', {}); } catch (e) { r = { ok: false, verifications: [{ titre: 'Vérification', ok: false, detail: e.message }] }; }
+  document.body.classList.remove('working');
+  $('#checks').innerHTML = r.verifications.map((c) => '<div class="check ' + (c.ok ? 'ok' : 'ko') + '"><span class="k">' +
+    (c.ok ? '✓' : '✕') + '</span><span><b>' + esc(c.titre) + '</b> <span class="muted">' + esc(c.detail) + '</span></span></div>').join('');
+  $('#end-icon').textContent = r.ok ? '🎬' : '⚠️';
+  $('#end-title').textContent = r.ok ? 'Rexo Studio est prêt' : 'Presque prêt';
+  $('#end-text').textContent = r.ok ? 'L’icône « Rexo Studio » est sur votre Bureau. Bon montage !' : 'Un essai n’a pas réussi : envoyez une capture de cette page à votre contact Rexo Studio.';
+  if (r.ok) confetti();
+  $('#end').scrollIntoView({ behavior: 'smooth' });
+}
+function confetti() {
+  const colors = ['#ff7b00', '#ff9d3d', '#35c48a', '#f5b342', '#e7eaf0'];
+  for (let i = 0; i < 90; i++) {
+    const c = document.createElement('div');
+    c.className = 'confetti';
+    c.style.left = Math.random() * 100 + 'vw';
+    c.style.background = colors[i % colors.length];
+    c.style.animationDuration = (2.2 + Math.random() * 2.2) + 's';
+    c.style.animationDelay = (Math.random() * 0.8) + 's';
+    document.body.appendChild(c);
+    setTimeout(() => c.remove(), 5500);
+  }
+}
+$('#open').addEventListener('click', () => api('/api/ouvrir-rexo', {}).catch((e) => alert(e.message)));
+$('#close').addEventListener('click', async () => {
+  try { await api('/api/quitter', {}); } catch (e) { /* deja arrete */ }
+  document.body.innerHTML = '<main><div class="card done-hero"><div class="big">👋</div><h1>Installation fermée</h1><p class="muted">Vous pouvez fermer cet onglet et la fenêtre du Terminal.</p></div></main>';
+});
+
+scan();
+</script>
+</body>
+</html>

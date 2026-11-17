@@ -20,8 +20,27 @@ MEDIA_DIR = os.path.join(WORKSPACE, "media")
 PROJECTS_DIR = os.path.join(WORKSPACE, "projects")
 EXPORTS_DIR = os.path.join(WORKSPACE, "exports")
 CACHE_DIR = os.path.join(WORKSPACE, "cache")
+
+
+def _settings() -> dict:
+    """reglages.json a la racine, ecrit par l'installateur : sur un poste installe,
+    l'application (~/Applications/Rexo Studio) et les donnees des clients
+    (~/RexoStudio/Evenements) sont separees, une mise a jour ne touche jamais aux
+    evenements. Absent dans le depot de developpement."""
+    import json
+    try:
+        with open(os.path.join(PROJECT_DIR, "reglages.json"), "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+SETTINGS = _settings()
 # Un evenement = un dossier (docs/adr/0001) ; REXO_EVENTS_DIR pour une autre racine.
-EVENTS_DIR = os.environ.get("REXO_EVENTS_DIR") or os.path.join(PROJECT_DIR, "Evenements")
+EVENTS_DIR = (os.environ.get("REXO_EVENTS_DIR")
+              or (os.path.expanduser(SETTINGS["evenements"]) if SETTINGS.get("evenements") else "")
+              or os.path.join(PROJECT_DIR, "Evenements"))
 MODELS_DIR = os.path.join(PROJECT_DIR, "models")
 BIN_DIR = os.path.join(PROJECT_DIR, "bin")
 STATIC_DIR = os.path.join(PROJECT_DIR, "server", "static")
