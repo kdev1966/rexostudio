@@ -67,6 +67,20 @@ class ServerTest(unittest.TestCase):
             self.assertEqual(self.request("GET", "/api/parametres/image?which=logo")[0], 404)
             self.assertEqual(self.request("GET", "/api/parametres/image?which=../parametres.json")[0], 404)
 
+    def test_unread_body_does_not_break_the_next_request_on_the_same_connection(self):
+        """Le navigateur reutilise la connexion : un corps « {} » non lu par une route
+        precedait la requete suivante (« {}POST », HTTP 501 sur l'iMac)."""
+        conn = http.client.HTTPConnection("127.0.0.1", self.port, timeout=TIMEOUT)
+        self.addCleanup(conn.close)
+        hdrs = {"Content-Type": "application/json"}
+        conn.request("POST", "/api/desinstaller", body=b"{}", headers=hdrs)     # n'utilise pas son corps
+        first = conn.getresponse()
+        first.read()
+        self.assertEqual(first.status, 409)
+        conn.request("POST", "/api/events/parcours", body=b'{"id": "inconnu"}', headers=hdrs)
+        second = conn.getresponse()
+        self.assertEqual(second.status, 404, second.read())
+
     def test_uninstall_refused_outside_an_installed_copy(self):
         with mock.patch.object(app.subprocess, "Popen") as popen:
             status, body = self.request("POST", "/api/desinstaller", {})

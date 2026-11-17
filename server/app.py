@@ -238,11 +238,20 @@ class StudioHandler(BaseHTTPRequestHandler):
             data, ensure_ascii=False)).encode("utf-8"))
         self.wfile.flush()
 
-    def _body_json(self):
+    def _read_body(self) -> bytes:
+        """Corps de la requete, lu une fois pour toutes au debut de do_POST. Une route qui
+        ne s'en sert pas le laisserait sinon dans la connexion : la requete suivante du
+        navigateur (connexion reutilisee) arriverait precedee de « {} » et serait refusee
+        (« Unsupported method ('{}POST') », HTTP 501)."""
         length = int(self.headers.get("Content-Length") or 0)
-        if length <= 0:
+        return self.rfile.read(length) if length > 0 else b""
+
+    def _body_json(self):
+        raw = getattr(self, "_body", None)
+        if raw is None:
+            raw = self._body = self._read_body()
+        if not raw:
             return {}
-        raw = self.rfile.read(length)
         try:
             return json.loads(raw.decode("utf-8"))
         except ValueError:
@@ -292,6 +301,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         route = parsed.path
         if not self._request_allowed(post=True):
             return self._reject()
+        self._body = self._read_body()
         try:
             if route == "/api/events/create":
                 return self._api_event_create()
