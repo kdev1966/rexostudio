@@ -505,3 +505,4 @@ mark { background: #5a3a10; color: inherit; border-radius: 2px; }
 .ev-stage.fini { color: var(--ok); background: #17352a; }
 .gd-screen h2 { text-transform: none; color: var(--txt); letter-spacing: 0; font-weight: 700; }
 #params-hint a { color: #ff9a3d; }
+.gd-why { color: #f5c27a; }

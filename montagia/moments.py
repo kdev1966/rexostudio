@@ -91,6 +91,52 @@ def window_scores(series: dict, duration: float, window: float = WINDOW, step: f
     return out
 
 
+TRIM_MIN = 2.0          # plus court apres coupe : on garde le rush entier (le photographe tranche)
+
+
+def usable_seconds(series: dict, duration: float) -> list:
+    """Chaque seconde du rush est-elle utilisable ? (ni noire ni sombre, nette, stable ;
+    tremblement juge avec plus d'indulgence qu'a l'analyse d'ensemble)."""
+    out = []
+    for i in range(int(duration)):
+        lumas = [v for v in series["luma"][i * 4:(i + 1) * 4] if v is not None]
+        blurs = [v for v in series["blur"][i * 4:(i + 1) * 4] if v is not None]
+        if not lumas or not blurs:
+            out.append(False)
+            continue
+        shake = rushes.shake_index(series["motion"][i * 12:(i + 1) * 12], 480)
+        out.append(statistics.median(lumas) >= rushes.DARK_LUMA
+                   and statistics.median(blurs) <= rushes.BLUR_LIMIT
+                   and shake <= rushes.SHAKE_LIMIT * 1.5)
+    return out
+
+
+def trim_range(series: dict, duration: float):
+    """[entree, sortie] du rush sans son debut ni sa fin inutilisables (noir, flou,
+    tremble : camera qu'on leve ou qu'on baisse), ou None s'il n'y a rien a couper ou
+    si la coupe laisserait moins de TRIM_MIN secondes. Deux secondes bonnes de suite
+    marquent le debut et la fin."""
+    good = usable_seconds(series, duration)
+    starts = [i for i in range(len(good) - 1) if good[i] and good[i + 1]]
+    if not starts:
+        return None
+    first = starts[0]
+    last = max(i for i in range(1, len(good)) if good[i] and good[i - 1])
+    start, end = float(first), min(float(duration), last + 1.0)
+    if end - start < TRIM_MIN or (start <= 0 and end >= duration - 0.5):
+        return None
+    return [round(start, 2), round(end, 2)]
+
+
+def load_trims(event_dir: str) -> dict:
+    """Coupes calculees avec les moments forts : {rel: [entree, sortie]}."""
+    try:
+        with open(os.path.join(event_dir, STATE_FILE), "r", encoding="utf-8") as fh:
+            return json.load(fh).get("trims") or {}
+    except (OSError, ValueError, AttributeError):
+        return {}
+
+
 def people_share(path: str, at: float, work: str) -> float:
     """Part de l'image occupee par des personnes (Apple Vision) a l'instant at."""
     frame = os.path.join(work, "image.jpg")
@@ -172,6 +218,7 @@ def find(event_dir: str, job=None, count: int = 6, window: float = WINDOW) -> di
     started = time.time()
     work = tempfile.mkdtemp(prefix="rexo-gens-")
     best = []
+    trims = {}
     try:
         for i, clip in enumerate(clips):
             if job:
@@ -181,6 +228,9 @@ def find(event_dir: str, job=None, count: int = 6, window: float = WINDOW) -> di
             except (tools.CommandError, MomentError) as exc:
                 log("%s : mesure impossible (%s)" % (clip["name"], exc))
                 continue
+            cut = trim_range(series, clip["duration"])
+            if cut:
+                trims[clip["rel"]] = cut
             windows = sorted(window_scores(series, clip["duration"], window), key=lambda w: -w["score"])
             if not windows:
                 continue
@@ -198,13 +248,15 @@ def find(event_dir: str, job=None, count: int = 6, window: float = WINDOW) -> di
     chosen = sorted(best, key=lambda m: -m["total"])[:count]
     chosen.sort(key=lambda m: (m["shot_at"] or "", m["rel"], m["start"]))
     result = {"window": window, "moments": chosen, "explored": len(clips),
-              "seconds": round(time.time() - started, 1)}
+              "seconds": round(time.time() - started, 1), "trims": trims}
     path = os.path.join(event_dir, STATE_FILE)
     tools.ensure_parent(path)
     with open(path + ".tmp", "w", encoding="utf-8") as fh:
         json.dump(result, fh, ensure_ascii=False, indent=2)
     os.replace(path + ".tmp", path)
     log("Moments forts : %d retenus sur %d rushes explorés en %.0f s" % (len(chosen), len(clips), result["seconds"]))
+    if trims:
+        log("Coupes : %d rush(es) sans leur début ou leur fin inutilisable" % len(trims))
     return result
 
 

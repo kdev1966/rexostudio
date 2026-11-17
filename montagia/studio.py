@@ -16,12 +16,13 @@ de l'evenement et sont effaces a la fin ; le resultat va dans 06_Rendus.
 from __future__ import annotations
 
 import datetime
+import json
 import os
 import shutil
 import subprocess
 import time
 
-from . import animations, carton, effectcraft, effects, filmcraft, moments, music, rushes, tools, transcribe
+from . import animations, carton, config, effectcraft, effects, filmcraft, moments, music, rushes, tools, transcribe
 
 CLIPS_DIR = os.path.join("06_Rendus", "Clips_3D")
 GENERIQUES_DIR = os.path.join("06_Rendus", "Generiques")
@@ -548,11 +549,49 @@ def prepare_all(job, event_dir: str, title: str = "", subtitle: str = "",
     return {"done": done, "failed": failed, "minutes": round(minutes, 1)}
 
 
+HEAD_KINDS = ("Générique", "Clip 3D")      # en tete du film ; le teaser vertical reste au chutier
+
+
+def _timeline_head(event_dir: str, log=lambda _m: None) -> list:
+    """Dernier generique et dernier clip 3D, au format de filmcraft.build_selection."""
+    latest = {}
+    for item in renders(event_dir):              # du plus recent au plus ancien, par sorte
+        if item["kind"] in HEAD_KINDS and item["kind"] not in latest:
+            latest[item["kind"]] = item
+    head = []
+    for kind in HEAD_KINDS:
+        item = latest.get(kind)
+        if not item:
+            continue
+        try:
+            info = media_info(item["path"])
+        except (tools.CommandError, ValueError) as exc:
+            log("%s illisible, laissé hors de la timeline : %s (%s)" % (kind, item["name"], exc))
+            continue
+        if info["duration"] <= 0:
+            continue
+        head.append({"path": item["path"], "start": 0.0, "duration": info["duration"], "name": kind,
+                     "has_audio": info["audio"], "note": "Rexo Studio : %s" % item["name"]})
+    return head
+
+
+def media_info(path: str) -> dict:
+    out = tools.run([config.ffprobe_bin(), "-v", "error", "-show_entries", "stream=codec_type:format=duration",
+                     "-of", "json", path], timeout=60)
+    data = json.loads(out or "{}")
+    return {"duration": float((data.get("format") or {}).get("duration") or 0),
+            "audio": any(s.get("codec_type") == "audio" for s in data.get("streams") or [])}
+
+
 def finish_in_filmcraft(job, event_dir: str) -> dict:
     """Fin du travail dans Rexo : les rushes gardes en sequence (dans l'ordre du tournage)
     et les rendus de la chaine dans leurs chutiers, un seul projet FilmCraft ouvert pour
     finir le film (effets, post-production, etalonnage)."""
-    result = rushes.send_to_filmcraft(event_dir, _Scaled(job, 0.0, 0.8))
+    head = _timeline_head(event_dir, job.add_log)
+    for h in head:
+        job.add_log("En tête de la timeline : %s (%.1f s)" % (h["name"], h["duration"]))
+    result = rushes.send_to_filmcraft(event_dir, _Scaled(job, 0.0, 0.8), head=head,
+                                      trims=moments.load_trims(event_dir))
     by_bin = {}
     for item in renders(event_dir):
         if item["bin"]:

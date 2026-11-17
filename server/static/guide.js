@@ -200,10 +200,8 @@ async function pickAndImport() {
 
 async function autoAfterImport() {
   await loadDerush();
-  const st = EVD.parcours || {};
-  if (st.todo === 'analyser') await doAnalyze();
-  await loadDerush();
-  if ((EVD.parcours || {}).todo === 'chercher') await doMoments(6);
+  if ((EVD.parcours || {}).todo === 'analyser') await doAnalyze();
+  // Puis l'ecran « Rushes a garder » : le photographe valide le tri avant les moments forts
 }
 
 async function savePath(changes, message) {
@@ -283,6 +281,8 @@ function screenHtml(st) {
         '<div class="gd-drop"><div id="gd-sources" class="gd-sources"><span class="muted">Recherche des cartes…</span></div>' +
         '<button type="button" class="btn btn-sec" data-gd="pick">Choisir un dossier…</button></div>' +
         '<p class="tiny muted">Ensuite, Rexo copie, vérifie et trie tout seul : vous n’interviendrez que pour choisir.</p></section>';
+    case 'garder':
+      return rushesHtml();
     case 'valider':
       return momentsHtml();
     case 'choisir':
@@ -303,6 +303,26 @@ function screenHtml(st) {
     default:
       return '<section class="gd-center"><p class="gd-lead">Un instant…</p></section>';
   }
+}
+
+function rushesHtml() {
+  const kept = EVD.clips.filter((c) => c.kept).length;
+  const tiles = EVD.clips.map((c) => {
+    const why = (c.issues || []).map((k) => EVD.issues[k] || k).join(', ');
+    const src = c.proxy || c.path;
+    return '<div class="gd-tile' + (c.kept ? '' : ' off') + '">' +
+      '<video preload="none" muted playsinline controls poster="' + (c.thumb ? fileUrl(c.thumb) : '') + '" src="' + fileUrl(src) + '"></video>' +
+      '<div class="gd-tile-foot"><div class="gd-tile-txt"><b dir="auto">' + escapeHtml(c.name) + '</b><span class="tiny ' +
+      (why ? 'gd-why' : 'muted') + '">' + fmtTime(c.duration || 0) + (why ? ' · ' + escapeHtml(why) : ' · bon') + '</span></div>' +
+      '<button type="button" class="btn btn-small ' + (c.kept ? 'gd-on' : 'btn-sec') + '" data-gd="rush" data-rel="' + escapeHtml(c.rel) +
+      '" aria-pressed="' + !!c.kept + '">' + (c.kept ? 'Gardé' : 'Écarté') + '</button></div></div>';
+  }).join('');
+  const out = EVD.clips.length - kept;
+  return '<section><h2>Les rushes à garder pour le film</h2>' +
+    '<p class="gd-lead">Rexo a écarté ' + plural2(out, 'rush', 'rushes') + ' (flou, sombre, tremblé, trop court). Reprenez ou écartez ce que vous voulez. ' +
+    plural2(kept, 'gardé', 'gardés') + ' sur ' + EVD.clips.length + '. Les débuts et fins inutilisables seront coupés tout seuls.</p>' +
+    '<div class="gd-grid">' + tiles + '</div>' +
+    '<div class="gd-actions">' + bigButton('rushes-ok', 'Valider et continuer →') + '</div></section>';
 }
 
 function momentKey(m) { return m.rel + '@' + Number(m.start || 0).toFixed(2); }
@@ -385,7 +405,7 @@ function rendersHtml(withSend) {
 
 const REVIEW = [
   ['Les vidéos et les photos sont copiées et vérifiées.', 'pick', 'Importer un autre dossier…'],
-  ['Les rushes sont analysés. Le mode expert permet de reprendre un rush mis de côté.', 'reanalyze', 'Relancer l’analyse'],
+  ['Les rushes sont analysés et triés.', 'rushes-redo', 'Revoir les rushes gardés'],
   ['Les moments forts du générique sont choisis.', 'moments-redo', 'Chercher à nouveau les moments'],
   ['Les photos du clip 3D sont choisies.', 'photos-redo', 'Changer les photos'],
   ['Le générique, le teaser et le clip 3D sont prêts.', 'prepare-all', 'Refaire toutes les vidéos'],
@@ -427,6 +447,21 @@ $('#gd-screen').addEventListener('click', async (ev) => {
       runStep(() => guideJob('/api/events/analyze', { force: true }, { title: 'Analyse des rushes', detail: 'Nouvelle analyse de tous les rushes.' })
         .then(() => note('ok', 'Rushes analysés à nouveau')));
       break;
+    case 'rush': {
+      const c = EVD.clips.find((x) => x.rel === b.dataset.rel);
+      try { await post('/api/events/keep', { id: EVD.id, rel: b.dataset.rel, keep: !(c && c.kept) }); } catch (e) { toast(e.message, true); }
+      await loadDerush();
+      break;
+    }
+    case 'rushes-ok': {
+      const n = EVD.clips.filter((c) => c.kept).length;
+      if (!n) { toast('Gardez au moins un rush', true); return; }
+      try { await post('/api/events/parcours', { id: EVD.id, rushes_ok: true, moments_ok: false }); } catch (e) { note('err', e.message); return; }
+      note('ok', plural2(n, 'rush gardé', 'rushes gardés') + ' pour le film');
+      runStep(() => doMoments(6));
+      break;
+    }
+    case 'rushes-redo': savePath({ rushes_ok: false, moments_ok: false }, ''); break;
     case 'moment': {
       const k = b.dataset.key;
       if (GD.keep.has(k)) GD.keep.delete(k); else GD.keep.add(k);

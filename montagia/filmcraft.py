@@ -325,9 +325,9 @@ def build_project(client: Client, source: str, plan: list, out_path: str,
 def build_selection(client: Client, clips: list, out_path: str, fps: Fraction,
                     size: tuple, title: str = "Sélection Rexo Studio", notes: str = "",
                     log=None) -> dict:
-    """Derushage : les rushes retenus, bout a bout dans l'ordre donne, chacun
-    en entier, avec un marqueur (nom, heure de tournage). clips :
-    [{"path", "duration", "name", "has_audio", "note"}]."""
+    """Derushage : les clips bout a bout dans l'ordre donne, avec un marqueur (nom,
+    heure de tournage). clips : [{"path", "duration", "name", "has_audio", "note",
+    "start"}] ; start (s, facultatif) : entree dans le rush, duration : la duree gardee."""
     log = log or (lambda _m: None)
     if not clips:
         raise FilmCraftError("Aucun rush retenu : rien à envoyer à FilmCraft.")
@@ -353,7 +353,8 @@ def build_selection(client: Client, clips: list, out_path: str, fps: Fraction,
                 continue
             params = {"item": imported["items"][0], "track": "V1",
                       "time": frames_to_ticks(position, fps), "insert": False,
-                      "sourceIn": 0, "duration": frames_to_ticks(frames, fps),
+                      "sourceIn": frames_to_ticks(int(round(float(clip.get("start") or 0) * fps)), fps),
+                      "duration": frames_to_ticks(frames, fps),
                       "audio": bool(clip.get("has_audio"))}
             if clip.get("has_audio"):
                 params["audioTrack"] = "A1"

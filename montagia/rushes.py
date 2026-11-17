@@ -619,9 +619,11 @@ def _common(values: list):
     return max(set(values), key=values.count) if values else None
 
 
-def send_to_filmcraft(event_dir: str, job, title: str = "") -> dict:
-    """Rushes gardes, dans l'ordre de tournage, en sequence FilmCraft
-    enregistree dans 05_Montage/ puis ouverte."""
+def send_to_filmcraft(event_dir: str, job, title: str = "", head: list = (), trims: dict = None) -> dict:
+    """Rushes gardes, dans l'ordre de tournage, en sequence FilmCraft enregistree dans
+    05_Montage/ puis ouverte. head : clips poses avant les rushes (generique, clip 3D),
+    au format de filmcraft.build_selection ; trims : {rel: [entree, sortie]} (rush
+    coupe de son debut et de sa fin inutilisables)."""
     kept = [c for c in clip_list(event_dir) if c["kept"] and c["analyzed"]]
     if not kept:
         raise RushError("Aucun rush gardé : analysez les rushes et cochez ceux à garder.")
@@ -630,15 +632,24 @@ def send_to_filmcraft(event_dir: str, job, title: str = "") -> dict:
     stamp = datetime.datetime.now().strftime("%Y%m%d-%H%M")
     out = os.path.join(event_dir, "05_Montage", "Selection_%s.fcproj" % stamp)
     state = load_state(event_dir)
-    clips = [{"path": c["path"], "duration": c["duration"], "name": c["name"],
-              "has_audio": state["clips"].get(c["rel"], {}).get("has_audio"),
-              "note": "%s - %s" % (c["card"], c["shot_at"])} for c in kept]
+    trims = trims or {}
+    clips = list(head)
+    for c in kept:
+        cut = trims.get(c["rel"])
+        start, end = (cut[0], cut[1]) if cut and 0 <= cut[0] < cut[1] <= c["duration"] + 0.5 else (0.0, c["duration"])
+        clips.append({"path": c["path"], "start": start, "duration": end - start, "name": c["name"],
+                      "has_audio": state["clips"].get(c["rel"], {}).get("has_audio"),
+                      "note": "%s - %s%s" % (c["card"], c["shot_at"],
+                                             " (coupé : %.1f-%.1f s)" % (start, end) if cut else "")})
     job.set_progress(0.1, "Connexion à FilmCraft")
     client = filmcraft.connect(log=job.add_log)
     job.set_progress(0.3, "Construction de la sélection dans FilmCraft (%d rushes)" % len(clips))
     result = filmcraft.build_selection(
         client, clips, out, fps, size, title=title or "Sélection " + os.path.basename(event_dir),
-        notes="Sélection Rexo Studio : %d rushes gardés sur %d." % (len(kept), len(clip_list(event_dir))),
+        notes="Sélection Rexo Studio : %d rushes gardés sur %d%s%s." % (
+            len(kept), len(clip_list(event_dir)),
+            ", %d coupés au début ou à la fin" % sum(1 for c in kept if c["rel"] in trims) if trims else "",
+            ", précédés de : %s" % ", ".join(h["name"] for h in head) if head else ""),
         log=job.add_log)
     summary = filmcraft.read_project(result["path"])
     seq = next((s for s in summary["sequences"] if s["clips"] == result["clips"]), None)

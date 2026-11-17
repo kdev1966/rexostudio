@@ -178,6 +178,16 @@ class BuildProjectTest(unittest.TestCase):
         self.assertEqual(result["clips"], 2)
         self.assertTrue(os.path.isfile(out))
 
+    def test_selection_puts_titles_first_and_cuts_rushes(self):
+        """Generique en tete (entier), puis un rush coupe : entree a 2 s, 6 s gardees."""
+        out = os.path.join(self.tmp, "s.fcproj")
+        clips = [{"path": "/r/generique.mp4", "start": 0.0, "duration": 4.0, "name": "Générique", "has_audio": True},
+                 {"path": "/r/a.mp4", "start": 2.0, "duration": 6.0, "name": "a.mp4", "has_audio": False}]
+        result = filmcraft.build_selection(self.client, clips, out, Fraction(30), (1920, 1080))
+        placed = [(c["time"], c["sourceIn"], c["duration"]) for c in self.fake.clips]
+        self.assertEqual(placed, [(0, 0, 4 * T), (4 * T, 2 * T, 6 * T)])
+        self.assertEqual((result["clips"], result["duration"]), (2, 10.0))
+
     def test_vertical_profile_fills_frame(self):
         plan = filmcraft.frame_plan([{"start": 0, "end": 2}], Fraction(30))
         filmcraft.build_project(self.client, "/src/v.mp4", plan,

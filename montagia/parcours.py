@@ -5,7 +5,7 @@
 L'etape en cours se deduit de ce qui existe deja dans le dossier de l'evenement
 (rushes, analyse, moments forts, rendus, projet FilmCraft) ; seuls les choix du
 photographe qui ne laissent pas de fichier sont gardes dans .rexo/parcours.json :
-moments valides, photos validees, pas de clip 3D. Le mode expert (onglets) et le
+rushes valides, moments valides, photos validees, pas de clip 3D. Le mode expert (onglets) et le
 parcours lisent et ecrivent les memes fichiers.
 """
 from __future__ import annotations
@@ -17,7 +17,7 @@ from . import filmcraft, moments, rushes, studio
 
 STATE_FILE = os.path.join(".rexo", "parcours.json")
 STEPS = ("Importer", "Trier", "Moments forts", "Photos", "Générique & teaser", "FilmCraft")
-FLAGS = ("moments_ok", "photos_ok", "no_clip")
+FLAGS = ("rushes_ok", "moments_ok", "photos_ok", "no_clip")
 
 
 class ParcoursError(Exception):
@@ -87,6 +87,8 @@ def status(event_dir: str, clips: list = None, photos: list = None, found=None, 
         step, todo = 0, "importer"
     elif any(not c.get("analyzed") for c in clips):
         step, todo = 1, "analyser"
+    elif clips and not (flags["rushes_ok"] or flags["moments_ok"]):     # evenement d'avant : deja plus loin
+        step, todo = 1, "garder"
     elif clips and not found:
         step, todo = 2, "chercher"
     elif clips and not flags["moments_ok"]:
@@ -105,7 +107,7 @@ def status(event_dir: str, clips: list = None, photos: list = None, found=None, 
             "want_clip": want_clip, "filmcraft": os.path.basename(project) if project else ""}
 
 
-LABELS = {"importer": "À importer", "analyser": "Rushes à analyser", "chercher": "Moments forts à chercher",
+LABELS = {"importer": "À importer", "analyser": "Rushes à analyser", "garder": "Rushes à trier", "chercher": "Moments forts à chercher",
           "valider": "Moments forts à valider", "choisir": "Photos à choisir", "preparer": "Vidéos à préparer",
           "completer": "Vidéos à compléter", "envoyer": "Prêt pour FilmCraft", "fini": "Dans FilmCraft"}
 

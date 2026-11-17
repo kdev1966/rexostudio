@@ -37,6 +37,8 @@ class StatusTest(unittest.TestCase):
     def test_steps_follow_the_event_folder(self):
         self.assertEqual(self.todo(), (0, "importer"))
         self.assertEqual(self.todo([dict(CLIP, analyzed=False)]), (1, "analyser"))
+        self.assertEqual(self.todo([CLIP]), (1, "garder"))
+        parcours.save_flags(self.ev, {"rushes_ok": True})
         self.assertEqual(self.todo([CLIP]), (2, "chercher"))
         self.assertEqual(self.todo([CLIP], found=FOUND), (2, "valider"))
         parcours.save_flags(self.ev, {"moments_ok": True})
@@ -51,6 +53,10 @@ class StatusTest(unittest.TestCase):
         self.assertEqual(self.todo([CLIP], chosen, FOUND, two), (5, "envoyer"))         # pas de clip voulu
         self.project.return_value = "/ev/05_Montage/Selection.fcproj"
         self.assertEqual(self.todo([CLIP], chosen, FOUND, two), (5, "fini"))
+
+    def test_event_already_past_the_moments_is_not_sent_back_to_sorting(self):
+        parcours.save_flags(self.ev, {"moments_ok": True})          # evenement d'avant cette etape
+        self.assertEqual(self.todo([CLIP], [PHOTO], FOUND), (3, "choisir"))
 
     def test_photos_only_event_goes_to_the_end(self):
         parcours.save_flags(self.ev, {"photos_ok": True})
@@ -73,6 +79,34 @@ class StatusTest(unittest.TestCase):
     def test_badge_for_home_cards(self):
         with mock.patch.object(parcours, "status", return_value={"step": 2, "todo": "valider"}):
             self.assertEqual(parcours.badge(self.ev)["label"], "Moments forts à valider")
+
+
+class TrimTest(unittest.TestCase):
+    """Coupe du debut et de la fin inutilisables d'un rush (mesures des moments forts)."""
+
+    @staticmethod
+    def series(seconds):
+        """seconds : une lettre par seconde, b = bonne, n = noire, f = floue, t = tremblee."""
+        luma, blur, motion = [], [], []
+        for c in seconds:
+            luma += [10 if c == "n" else 120] * 4
+            blur += [20 if c == "f" else 3] * 4
+            motion += [((30 if i % 2 else -30) if c == "t" else 0, 0) for i in range(12)]
+        return {"luma": luma, "blur": blur, "motion": motion}
+
+    def test_dark_start_and_shaky_end_are_cut(self):
+        s = self.series("nnbbbbbbtt")
+        self.assertEqual(moments.trim_range(s, 10.0), [2.0, 8.0])
+
+    def test_clean_rush_is_not_cut(self):
+        self.assertIsNone(moments.trim_range(self.series("bbbbbb"), 6.0))
+
+    def test_too_little_left_keeps_the_whole_rush(self):
+        self.assertIsNone(moments.trim_range(self.series("nnnbffff"), 8.0))
+        self.assertIsNone(moments.trim_range(self.series("ffff"), 4.0))
+
+    def test_blurry_middle_is_kept(self):
+        self.assertEqual(moments.trim_range(self.series("fbbffbbbn"), 9.0), [1.0, 8.0])
 
 
 class PrepareAllTest(unittest.TestCase):
