@@ -15,6 +15,8 @@
 //            froid, vintage-chaud, noir-et-blanc, lumineux, contraste, doux)
 //   crop     recadrage au format --ratio L:H (4:5, 9:16, 1:1, 16:9), le plus grand
 //            possible, centre sur les personnes trouvees par Vision
+//   trim     PNG detoure recadre au plus pres des personnes (sans Vision) ; reponse
+//            {"ok","width","height","box":[x,y,l,h],"cut_bottom"}
 //   enhance  photo amelioree : lumiere et couleurs (Apple), balance des blancs sur
 //            les zones blanches, relief ; --enhance applique la meme amelioration
 //            avant n'importe quel effet (Vision travaille alors sur la photo amelioree)
@@ -74,8 +76,54 @@ guard args.count >= 4 else {
 let effect = args[1]
 let input = URL(fileURLWithPath: args[2])
 let output = URL(fileURLWithPath: args[3])
-guard ["cutout", "mask", "bw", "blur", "uni", "style", "crop", "orient", "enhance"].contains(effect) else {
+guard ["cutout", "mask", "bw", "blur", "uni", "style", "crop", "orient", "enhance", "trim"].contains(effect) else {
     fail("effet inconnu : \(effect)")
+}
+
+// Recadrage d'un PNG detoure au plus pres des personnes (pixels opaques a plus de
+// 50 %), pour qu'EffectCraft pose leurs pieds sur l'emplacement de la scene 3D.
+// Reponse : {"ok","width","height","box":[x,y,l,h],"cut_bottom"} ; cut_bottom : les
+// personnes touchent le bas de la photo (pas en pied).
+func trimTransparent() -> Never {
+    guard let source = CGImageSourceCreateWithURL(input as CFURL, nil),
+          let picture = CGImageSourceCreateImageAtIndex(source, 0, nil),
+          picture.alphaInfo != .none, picture.alphaInfo != .noneSkipLast, picture.alphaInfo != .noneSkipFirst
+    else { fail("image transparente (PNG RGBA) attendue") }
+    let w = picture.width, h = picture.height
+    var pixels = [UInt8](repeating: 0, count: w * h * 4)
+    let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+        guard let ctx = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                                  bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        ctx.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return true
+    }
+    if !drawn { fail("lecture de l'image impossible") }
+    var x0 = w, y0 = h, x1 = -1, y1 = -1            // lignes du bitmap : de haut en bas
+    for y in 0..<h {
+        let row = y * w * 4
+        for x in 0..<w where pixels[row + x * 4 + 3] > 127 {
+            if x < x0 { x0 = x }
+            if x > x1 { x1 = x }
+            if y < y0 { y0 = y }
+            y1 = y
+        }
+    }
+    if x1 < 0 { fail("détourage vide : aucune personne") }
+    let box = CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1)
+    guard let cropped = picture.cropping(to: box),
+          let dest = CGImageDestinationCreateWithURL(output as CFURL, "public.png" as CFString, 1, nil)
+    else { fail("recadrage impossible") }
+    CGImageDestinationAddImage(dest, cropped, nil)
+    if !CGImageDestinationFinalize(dest) { fail("écriture impossible") }
+    let info: [String: Any] = [
+        "ok": true, "width": x1 - x0 + 1, "height": y1 - y0 + 1, "box": [x0, y0, x1 - x0 + 1, y1 - y0 + 1],
+        "cut_bottom": y1 + 1 >= h - max(2, h / 200)]
+    print(String(data: try! JSONSerialization.data(withJSONObject: info), encoding: .utf8)!)
+    exit(0)
+}
+if effect == "trim" {
+    trimTransparent()
 }
 var quality = VNGeneratePersonSegmentationRequest.QualityLevel.accurate
 if let q = option("--quality") {

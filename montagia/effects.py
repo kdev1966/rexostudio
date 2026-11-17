@@ -73,6 +73,12 @@ def installed() -> bool:
     return os.path.isfile(config.SEGMENT_BIN) and os.access(config.SEGMENT_BIN, os.X_OK)
 
 
+# Message au photographe : le module se pose depuis la page d'installation ; le
+# script cite sert au poste de developpement.
+MISSING_ENV = ("Module « Effets photo avancés » non installé : relancez « Installer Rexo Studio » "
+               "et choisissez le niveau Complet (développement : ./scripts/install_effects_env.sh)")
+
+
 def env_installed() -> bool:
     """Environnement d'effets (ONNX) installe par scripts/install_effects_env.sh."""
     return os.access(config.EFFECTS_PYTHON, os.X_OK) and os.path.isfile(
@@ -191,7 +197,7 @@ def _erase(src: str, out: str, box, folder: str, key: str, mask: str = "",
     if box is None:
         raise EffectError("Tracez un cadre autour de l'objet à effacer")
     if not env_installed():
-        raise EffectError("Environnement d'effets absent : lancez ./scripts/install_effects_env.sh")
+        raise EffectError(MISSING_ENV)
     try:
         fx, fy, fw, fh = (float(v) for v in box)
     except (TypeError, ValueError):
@@ -294,11 +300,9 @@ def segment(args: list) -> dict:
 
 
 def trim(src_png: str, out_png: str) -> dict:
-    """Detourage recadre au plus pres des personnes (effects_worker/trim.py)."""
-    if not env_installed():
-        raise EffectError("Environnement d'effets absent : ./scripts/install_effects_env.sh")
-    return _run_json([config.EFFECTS_PYTHON, os.path.join(config.EFFECTS_WORKER_DIR, "trim.py"),
-                      src_png, out_png], "échec du recadrage", env=config.effects_env())
+    """Detourage recadre au plus pres des personnes (rexo-segment trim : livre avec
+    Rexo, sans le module « Effets photo avances »)."""
+    return _segment(["trim", src_png, out_png])
 
 
 def erase(src: str, out: str, box, folder: str, key: str) -> dict:
@@ -312,8 +316,7 @@ def _parallax(src: str, out: str, box, folder: str, key: str, enhance: bool, mot
     cadre des maries), puis effects_worker/parallax.py (decor reconstitue par MI-GAN,
     mouvement de camera, video H.264)."""
     if not (env_installed() and config.ffmpeg_bin()):
-        raise EffectError("Photo 3D : environnement d'effets ou ffmpeg absent "
-                          "(./scripts/install_effects_env.sh, ./scripts/install_models.sh)")
+        raise EffectError(MISSING_ENV if config.ffmpeg_bin() else "Photo 3D : moteur vidéo (ffmpeg) absent")
     mask = os.path.join(folder, key + "_tmp_masque3d.png")
     couple_png = os.path.join(folder, key + "_tmp_objet.png")
     readable, tmp = src, ""
