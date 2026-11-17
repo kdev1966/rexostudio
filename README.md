@@ -37,6 +37,8 @@ cd ~/RexoStudio                 # hors du Bureau : voir la note ci-dessous
 Procédure complète pour une nouvelle machine, versions figées et mesures de référence :
 **[docs/DEPLOIEMENT.md](docs/DEPLOIEMENT.md)**.
 
+Où en est le projet, avec captures et chiffres : **[docs/compte-rendu/index.html](docs/compte-rendu/index.html)**.
+
 Ne placez pas le dossier du projet sur le Bureau ni dans Documents : macOS interdit à
 l'icône de lancement de lire ces dossiers protégés (« Operation not permitted »).
 L'icône, elle, peut être sur le Bureau.
@@ -228,6 +230,7 @@ RexoStudio/
 ├── native/segment.swift         outil Apple Vision (bin/rexo-segment)
 ├── vendor/embedkit/             socle d'IA embarquée repris de rawi (voir vendor/ORIGINE.md)
 ├── docs/DEPLOIEMENT.md          installer et vérifier sur une nouvelle machine
+├── docs/compte-rendu/          compte rendu illustré du projet (index.html, à ouvrir dans un navigateur)
 ├── server/
 │   ├── app.py                   serveur HTTP (SSE, threads)
 │   └── static/                  index.html, app.js, style.css

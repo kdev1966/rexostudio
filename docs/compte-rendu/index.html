@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rexo Studio — compte rendu</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f5f4f1;
+  --surface-1: #fcfcfb;
+  --surface-2: #efeee9;
+  --line: #dddbd3;
+  --text-primary: #0b0b0b;
+  --text-secondary: #52514e;
+  --text-muted: #77756f;
+  --accent: #c2570a;
+  --series-1: #2a78d6;
+  --good: #1f7a3a;
+  --warn: #9a6400;
+  --radius: 12px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #121211;
+    --surface-1: #1a1a19;
+    --surface-2: #232321;
+    --line: #34332f;
+    --text-primary: #f0efec;
+    --text-secondary: #c3c2b7;
+    --text-muted: #9a998f;
+    --accent: #ff8a2a;
+    --series-1: #3987e5;
+    --good: #4cc06e;
+    --warn: #e2a33a;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #121211;
+  --surface-1: #1a1a19;
+  --surface-2: #232321;
+  --line: #34332f;
+  --text-primary: #f0efec;
+  --text-secondary: #c3c2b7;
+  --text-muted: #9a998f;
+  --accent: #ff8a2a;
+  --series-1: #3987e5;
+  --good: #4cc06e;
+  --warn: #e2a33a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0; background: var(--bg); color: var(--text-primary);
+  font: 15px/1.55 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+}
+main { max-width: 1080px; margin: 0 auto; padding: 32px 16px 64px; }
+h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -.01em; }
+h2 { font-size: 20px; margin: 44px 0 12px; }
+h3 { font-size: 16px; margin: 0 0 6px; }
+p { margin: 0 0 10px; color: var(--text-secondary); }
+.lede { font-size: 17px; max-width: 760px; }
+.meta { color: var(--text-muted); font-size: 13px; }
+.card { background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius); padding: 18px; }
+.note { font-size: 13px; color: var(--text-muted); }
+a { color: var(--series-1); }
+code { font: 13px ui-monospace, Menlo, monospace; background: var(--surface-2); padding: 1px 5px; border-radius: 5px; }
+
+/* Chiffres cles */
+.stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-top: 22px; }
+.stat .n { font-size: 30px; font-weight: 700; line-height: 1.1; color: var(--text-primary); }
+.stat .l { font-size: 13px; color: var(--text-secondary); margin-top: 4px; }
+
+/* Chaine de production */
+.flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; align-items: stretch; }
+.step { position: relative; background: var(--surface-1); border: 1px solid var(--line); border-radius: var(--radius); padding: 14px; }
+.step .who { font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: .06em; color: var(--accent); }
+.step ul { margin: 6px 0 0; padding-left: 18px; color: var(--text-secondary); font-size: 14px; }
+.step:not(:last-child)::after {
+  content: "→"; position: absolute; right: -11px; top: 50%; transform: translateY(-50%);
+  color: var(--text-muted); font-size: 16px; background: var(--bg); line-height: 1;
+}
+.side { margin-top: 10px; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.side .step { flex: 1; min-width: 240px; }
+@media (max-width: 760px) {
+  .flow { grid-template-columns: 1fr; }
+  .step:not(:last-child)::after { content: "↓"; right: auto; left: 50%; top: auto; bottom: -13px; transform: translateX(-50%); }
+}
+
+/* Captures */
+.shots { display: grid; gap: 18px; }
+figure { margin: 0; }
+figure img { width: 100%; height: auto; display: block; border-radius: var(--radius); border: 1px solid var(--line); }
+figcaption { font-size: 13px; color: var(--text-secondary); margin-top: 8px; }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+@media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+
+/* Graphiques : barres horizontales fines, une seule serie */
+.chart { margin-top: 6px; }
+.chart .row { display: grid; grid-template-columns: minmax(150px, 34%) 1fr; gap: 12px; align-items: center; padding: 5px 0; }
+.chart .name { font-size: 14px; color: var(--text-secondary); text-align: right; }
+.chart .track { position: relative; height: 22px; display: flex; align-items: center; cursor: default; }
+.chart .bar { height: 12px; background: var(--series-1); border-radius: 0 4px 4px 0; min-width: 3px; }
+.chart .val { font-size: 13px; color: var(--text-primary); margin-left: 8px; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.chart .track:hover .bar, .chart .track:focus .bar { filter: brightness(1.15); }
+.chart .axis { grid-column: 2; border-top: 1px solid var(--line); margin-top: 4px; }
+.chart-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.tip {
+  position: fixed; z-index: 10; pointer-events: none; background: var(--surface-1); color: var(--text-primary);
+  border: 1px solid var(--line); border-radius: 8px; padding: 7px 10px; font-size: 13px;
+  box-shadow: 0 4px 16px rgba(0,0,0,.15); max-width: 280px; display: none;
+}
+.tip b { display: block; }
+details.table { margin-top: 10px; }
+details.table summary { cursor: pointer; font-size: 13px; color: var(--text-muted); }
+table { border-collapse: collapse; width: 100%; font-size: 13px; margin-top: 8px; }
+th, td { text-align: left; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Listes d'etat */
+.list { display: grid; gap: 8px; }
+.item { display: grid; grid-template-columns: 22px 1fr; gap: 8px; align-items: start; }
+.item .ic { font-weight: 700; }
+.item.ok .ic { color: var(--good); }
+.item.todo .ic { color: var(--warn); }
+.item span:last-child { color: var(--text-secondary); }
+.item b { color: var(--text-primary); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+@media (max-width: 760px) { .grid2 { grid-template-columns: 1fr; } }
+footer { margin-top: 48px; font-size: 13px; color: var(--text-muted); border-top: 1px solid var(--line); padding-top: 14px; }
+</style>
+</head>
+<body>
+<main>
+
+<header>
+  <p class="meta">Compte rendu du projet · 17 novembre 2026 · version <code>ef72aca</code></p>
+  <h1>Rexo Studio</h1>
+  <p class="lede">L'outil du photographe pour Studio Zied Namsia : dérushage des mariages et des fêtes,
+    effets IA sur les photos, générique, teaser et clips 3D, jusqu'au montage final dans FilmCraft.
+    Tout tourne sur l'ordinateur du studio : aucune image de client ne sort, rien n'est payant.</p>
+
+  <div class="stats">
+    <div class="card stat"><div class="n">255</div><div class="l">tests automatiques, tous verts (+ 6 pour l'atelier)</div></div>
+    <div class="card stat"><div class="n">3</div><div class="l">parties par événement : Vidéo, Photo, Montage</div></div>
+    <div class="card stat"><div class="n">5</div><div class="l">logiciels pilotés : EffectCraft, FilmCraft, PhotoCraft, TextureCraft, MaterialCraft</div></div>
+    <div class="card stat"><div class="n">0</div><div class="l">service en ligne : IA, transcription et vision tournent sur place</div></div>
+  </div>
+</header>
+
+<section>
+  <h2>La chaîne de production</h2>
+  <p>Rexo Studio orchestre ; chaque logiciel ne fait que sa tâche, en arrière-plan.</p>
+  <div class="flow" role="list">
+    <div class="step" role="listitem"><div class="who">Cartes mémoire</div>
+      <ul><li>Vidéos et photos copiées</li><li>Chaque fichier vérifié (SHA-256)</li></ul></div>
+    <div class="step" role="listitem"><div class="who">Rexo Studio</div>
+      <ul><li>Tri des rushes, moments forts</li><li>Effets photo, détourage (Apple Vision)</li><li>Sous-titres (whisper.cpp)</li><li>Recadrage vertical, musique (ffmpeg)</li></ul></div>
+    <div class="step" role="listitem"><div class="who">EffectCraft</div>
+      <ul><li>Générique, teaser 9:16</li><li>Clips 3D avec les mariés</li><li>Titres, rendu</li><li>Détourage vidéo (SAM 2.1)</li></ul></div>
+    <div class="step" role="listitem"><div class="who">FilmCraft</div>
+      <ul><li>Un projet par événement</li><li>Rushes gardés + rendus rangés</li><li>Montage, effets, étalonnage</li></ul></div>
+  </div>
+  <div class="side">
+    <div class="step"><div class="who">Atelier 3D (techniciens)</div>
+      <ul><li>Décors Blender 3.6, textures TextureCraft et MaterialCraft</li><li>Livre des animations prêtes à l'emploi dans la bibliothèque de Rexo Studio</li></ul></div>
+    <div class="step"><div class="who">PhotoCraft</div>
+      <ul><li>Retouche à la main, PSD à calques</li><li>Cadre autour de la robe et de la traîne</li></ul></div>
+  </div>
+</section>
+
+<section>
+  <h2>L'application</h2>
+  <p class="note">Captures prises sur des événements fictifs générés pour les tests (mires de couleur) : aucune image de client.</p>
+  <div class="shots">
+    <figure>
+      <img src="images/accueil.jpg" width="1440" height="675" alt="Accueil : liste des événements avec recherche et filtres par type" loading="lazy">
+      <figcaption><b>Accueil</b> — un dossier par événement (mariage, henné, fiançailles…), recherche sur les noms, le lieu, la date.</figcaption>
+    </figure>
+    <figure>
+      <img src="images/video-derushage.jpg" width="1440" height="675" alt="Onglet Vidéo : grille des rushes avec leurs défauts (trop sombre, flou, tremblé, surexposé)" loading="lazy">
+      <figcaption><b>🎥 Vidéo — dérushage</b> — Rexo signale les rushes flous, tremblés, trop sombres ou surexposés et propose quoi garder ; le monteur a le dernier mot. Sur chaque rush : ✂ détourer une personne, 💬 sous-titrer un discours.</figcaption>
+    </figure>
+    <div class="two">
+      <figure>
+        <img src="images/video-moments.jpg" width="1440" height="628" alt="Moments forts retenus, un par rush gardé" loading="lazy">
+        <figcaption><b>🎥 Vidéo — moments forts</b> — le meilleur passage de chaque rush gardé (net, stable, bien exposé, avec des personnes), repris par le générique et le teaser.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/photo.jpg" width="1440" height="627" alt="Onglet Photo : grille de photos, deux marquées d'une étoile pour le montage" loading="lazy">
+        <figcaption><b>📷 Photo</b> — effets IA (✨) sur une photo ou toute la série ; ★ choisit les photos des mariés pour les clips 3D.</figcaption>
+      </figure>
+    </div>
+    <div class="two">
+      <figure>
+        <img src="images/montage.jpg" width="1440" height="627" alt="Onglet Montage : titres, musique, générique et teaser" loading="lazy">
+        <figcaption><b>🎬 Montage</b> — titres (noms et date préremplis) et musique du projet, générique, teaser vertical, clip 3D, rendus, puis le projet FilmCraft.</figcaption>
+      </figure>
+      <figure>
+        <img src="images/patio-3d.jpg" width="633" height="356" alt="Décor 3D : patio andalou de nuit, arcades, cyprès et fontaine" loading="lazy">
+        <figcaption><b>Bibliothèque 3D</b> — « Patio andalou de nuit », premier décor de l'atelier : EffectCraft y place les mariés détourés, filmés par une caméra drone.</figcaption>
+      </figure>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2>En chiffres</h2>
+  <div class="grid2">
+    <div class="card">
+      <div class="chart-head"><h3>Durées mesurées sur le MacBook</h3><span class="note">secondes, du clic au fichier</span></div>
+      <div class="chart" id="chart-durees" data-unit=" s"></div>
+      <p class="note">Contenus différents d'une ligne à l'autre (le teaser mesuré n'avait que 2 passages) : ces durées donnent un ordre de grandeur, pas une comparaison.</p>
+    </div>
+    <div class="card">
+      <div class="chart-head"><h3>Taille du code par partie</h3><span class="note">lignes, fichiers versionnés</span></div>
+      <div class="chart" id="chart-code" data-unit=" lignes"></div>
+      <p class="note">Environ 18 900 lignes en tout ; un tiers du code de l'application est fait de tests.</p>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <div class="chart-head"><h3>Travail livré par jour</h3><span class="note">commits enregistrés dans git</span></div>
+    <div class="chart" id="chart-commits" data-unit=" commits"></div>
+  </div>
+</section>
+
+<section>
+  <h2>Décisions prises</h2>
+  <div class="card list">
+    <div class="item ok"><span class="ic">✓</span><span><b>Atelier 3D à part.</b> Blender et les textures sont l'affaire des techniciens ; le photographe puise dans une bibliothèque d'animations livrées.</span></div>
+    <div class="item ok"><span class="ic">✓</span><span><b>Un seul dépôt.</b> Rexo Studio et l'atelier partagent le format des animations (<code>commun/</code>), vérifié par un test.</span></div>
+    <div class="item ok"><span class="ic">✓</span><span><b>Jamais la carte AMD du MacBook.</b> Les logiciels Craft tournent sur la carte intégrée.</span></div>
+    <div class="item ok"><span class="ic">✓</span><span><b>Un événement en trois parties.</b> L'écran pour vidéos parlées a été retiré : il ne sert pas à un film de mariage.</span></div>
+    <div class="item ok"><span class="ic">✓</span><span><b>OpenMontage étudié, pas intégré</b> (licence AGPL, services payants) ; deux idées reprises et réécrites : le teaser vertical et la musique.</span></div>
+  </div>
+</section>
+
+<section>
+  <h2>Où en est-on</h2>
+  <div class="grid2">
+    <div class="card list">
+      <h3>Essayé en vrai sur le MacBook</h3>
+      <div class="item ok"><span class="ic">✓</span><span>Import, tri des rushes, moments forts</span></div>
+      <div class="item ok"><span class="ic">✓</span><span>Effets photo, détourage des mariés</span></div>
+      <div class="item ok"><span class="ic">✓</span><span>Clip drone 3D dans le patio, générique</span></div>
+      <div class="item ok"><span class="ic">✓</span><span>Détourage vidéo d'une personne (avec un voisin écarté)</span></div>
+      <div class="item ok"><span class="ic">✓</span><span>Teaser vertical (rush de test recadré)</span></div>
+      <div class="item ok"><span class="ic">✓</span><span>Mixage de la musique (morceau de test)</span></div>
+    </div>
+    <div class="card list">
+      <h3>À essayer sur de vraies images</h3>
+      <div class="item todo"><span class="ic">!</span><span>Bouton « Choisir… » du Finder (autorisation macOS)</span></div>
+      <div class="item todo"><span class="ic">!</span><span>Teaser sur un rush horizontal de la caméra du studio</span></div>
+      <div class="item todo"><span class="ic">!</span><span>Musique avec de vrais morceaux et des discours (baisse sous les voix)</span></div>
+      <div class="item todo"><span class="ic">!</span><span>Sous-titres d'un vrai discours</span></div>
+      <div class="item todo"><span class="ic">!</span><span>« Ouvrir le montage dans FilmCraft » avec plusieurs rendus</span></div>
+    </div>
+  </div>
+  <div class="card" style="margin-top:14px">
+    <h3>Prochaines étapes</h3>
+    <ol style="margin:6px 0 0; padding-left:20px; color:var(--text-secondary)">
+      <li>Faire ces essais sur un vrai événement et ajuster les réglages.</li>
+      <li>Remplir la bibliothèque : décors et mouvements 3D, vrais modèles de titres, musiques du studio (aucune pour l'instant).</li>
+      <li>Atelier : empêcher Blender d'utiliser la carte AMD.</li>
+      <li>Mettre à jour l'iMac de production (il n'a pas les fonctions de cette semaine).</li>
+      <li>Plus tard : une version Windows, une fois la version macOS jugée fiable.</li>
+    </ol>
+  </div>
+</section>
+
+<footer>
+  Rexo Studio — dépôt <code>kdev1966/rexostudio</code>. Page à ouvrir dans un navigateur ; elle ne charge rien depuis internet.
+</footer>
+</main>
+
+<div class="tip" id="tip" role="status"></div>
+
+<script>
+'use strict';
+// Donnees des graphiques (mesures reelles du projet, voir le compte rendu)
+const DATA = {
+  'chart-durees': [
+    ['Rendu du patio 3D (atelier)', 203, 'Blender 3.6, 6 s d’animation, qualité normale'],
+    ['Générique des moments forts', 163, 'Recherche des moments + EffectCraft'],
+    ['Clip drone 3D', 100, 'Détourage des mariés + EffectCraft (46 s)'],
+    ['Détourage vidéo (SAM 2.1)', 89, 'Une personne suivie sur 10 s'],
+    ['Teaser vertical', 46, 'Essai à 2 passages, dont 1 recadré'],
+    ['Mixage de la musique', 1, 'Départ, fondus, son des rushes'],
+  ],
+  'chart-code': [
+    ['montagia (cœur de l’application)', 8154],
+    ['tests', 3784],
+    ['server (interface web)', 3061],
+    ['atelier (3D)', 1747],
+    ['scripts (installation)', 1184],
+    ['native (Apple Vision)', 492],
+    ['effects_worker (IA photo)', 449],
+    ['commun (contrat)', 54],
+  ],
+  'chart-commits': [
+    ['15 novembre', 30],
+    ['16 novembre', 66],
+    ['17 novembre', 10],
+  ],
+};
+
+const fmt = (n) => n.toLocaleString('fr-FR');
+const tip = document.getElementById('tip');
+
+function showTip(ev, html) {
+  tip.innerHTML = html;
+  tip.style.display = 'block';
+  const r = tip.getBoundingClientRect();
+  const x = Math.min(window.innerWidth - r.width - 8, ev.clientX + 14);
+  const y = ev.clientY - r.height - 12 < 8 ? ev.clientY + 16 : ev.clientY - r.height - 12;
+  tip.style.left = x + 'px';
+  tip.style.top = y + 'px';
+}
+
+Object.keys(DATA).forEach((id) => {
+  const box = document.getElementById(id);
+  const unit = box.dataset.unit || '';
+  const rows = DATA[id];
+  const max = Math.max(...rows.map((r) => r[1]));
+  rows.forEach(([name, value, detail]) => {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const label = document.createElement('div');
+    label.className = 'name';
+    label.textContent = name;
+    const track = document.createElement('div');
+    track.className = 'track';
+    track.tabIndex = 0;
+    track.setAttribute('aria-label', name + ' : ' + fmt(value) + unit);
+    const bar = document.createElement('div');
+    bar.className = 'bar';
+    bar.style.width = (100 * value / max * 0.82) + '%';
+    const val = document.createElement('span');
+    val.className = 'val';
+    val.textContent = fmt(value) + unit;
+    track.append(bar, val);
+    const html = '<b>' + name + '</b>' + fmt(value) + unit + (detail ? '<br><span style="color:var(--text-secondary)">' + detail + '</span>' : '');
+    track.addEventListener('mousemove', (ev) => showTip(ev, html));
+    track.addEventListener('mouseleave', () => { tip.style.display = 'none'; });
+    track.addEventListener('focus', () => {
+      const r = track.getBoundingClientRect();
+      showTip({ clientX: r.left + 20, clientY: r.top }, html);
+    });
+    track.addEventListener('blur', () => { tip.style.display = 'none'; });
+    row.append(label, track);
+    box.append(row);
+  });
+  const axis = document.createElement('div');
+  axis.className = 'row';
+  axis.innerHTML = '<div></div><div class="axis"></div>';
+  box.append(axis);
+  // Vue tableau (lecteurs d'ecran, impression)
+  const details = document.createElement('details');
+  details.className = 'table';
+  details.innerHTML = '<summary>Voir le tableau</summary><table><thead><tr><th>Élément</th><th class="num">Valeur</th></tr></thead><tbody>' +
+    rows.map((r) => '<tr><td>' + r[0] + '</td><td class="num">' + fmt(r[1]) + unit + '</td></tr>').join('') + '</tbody></table>';
+  box.after(details);
+});
+</script>
+</body>
+</html>
