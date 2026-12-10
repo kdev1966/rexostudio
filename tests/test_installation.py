@@ -190,6 +190,29 @@ class StateCase(unittest.TestCase):
         self.assertEqual(installation.component_state(comp, {"effectcraft": {"etat": "manquant"}})["etat"], "attente")
         self.assertEqual(installation.component_state(comp, {"effectcraft": {"etat": "installe"}})["etat"], "manquant")
 
+    def test_effects_env_needs_embedkit_at_the_pinned_version(self):
+        self.assertRegex(installation.embedkit_version(), r"^\d+\.\d+\.\d+$")
+        root = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, root)
+        python = os.path.join(root, "venv", "bin", "python")
+        os.makedirs(os.path.dirname(python))
+        with open(python, "w") as fh:
+            fh.write("#!/bin/sh\n")
+        os.chmod(python, 0o755)
+        store = os.path.join(root, "modeles")
+        for m in installation.EFFECT_MODELS:
+            os.makedirs(os.path.join(store, m))
+        site = os.path.join(root, "venv", "lib", "python3.11", "site-packages")
+        os.makedirs(site)
+        with mock.patch.object(installation.config, "EFFECTS_PYTHON", python), \
+                mock.patch.object(installation, "embedkit_store", return_value=store):
+            # environnement installe avant le depot separe : embedkit absent, a completer
+            self.assertEqual(installation.component_state({"type": "effets"})["etat"], "manquant")
+            os.makedirs(os.path.join(site, "embedkit-0.0.1.dist-info"))
+            self.assertEqual(installation.component_state({"type": "effets"})["etat"], "manquant")
+            os.makedirs(os.path.join(site, "embedkit-%s.dist-info" % installation.embedkit_version()))
+            self.assertEqual(installation.component_state({"type": "effets"})["etat"], "installe")
+
     def test_system_scan_flags_apple_chip_and_old_macos(self):
         manifest = {"plateformes": ["macos-x86_64"], "macos_minimum": "12.0"}
         with mock.patch.object(installation.platform, "mac_ver", return_value=("11.7", "", "")), \

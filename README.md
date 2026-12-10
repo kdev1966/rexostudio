@@ -228,7 +228,6 @@ RexoStudio/
 │   ├── jobs.py                  tâches longues + progression
 │   └── cli.py                   mode terminal
 ├── native/segment.swift         outil Apple Vision (bin/rexo-segment)
-├── vendor/embedkit/             socle d'IA embarquée repris de rawi (voir vendor/ORIGINE.md)
 ├── docs/DEPLOIEMENT.md          installer et vérifier sur une nouvelle machine
 ├── docs/compte-rendu/          compte rendu illustré du projet (index.html, à ouvrir dans un navigateur)
 ├── server/

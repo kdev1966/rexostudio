@@ -287,11 +287,11 @@ class EffectsTest(PhotoEventCase):
         self.assertEqual(os.listdir(folder), [])
 
 
-# Faux python de l'environnement d'effets : note ses arguments et PYTHONPATH,
+# Faux python de l'environnement d'effets : note ses arguments et PYTHONPATH (absent : embedkit est installe dans le venv),
 # copie l'entree vers la sortie, repond comme effects_worker/erase.py.
 FAKE_EFFECTS_PYTHON = """#!/bin/bash
 echo "$@" >> "%(log)s"
-echo "PYTHONPATH=$PYTHONPATH OFFLINE=$EMBEDKIT_OFFLINE" >> "%(log)s"
+echo "PYTHONPATH=${PYTHONPATH-absent} OFFLINE=$EMBEDKIT_OFFLINE" >> "%(log)s"
 cp "$2" "$3"
 echo '{"ok":true,"width":4000,"height":3000,"coverage":0.012,"score":0.96,"ms":2200}'
 """
@@ -331,7 +331,7 @@ class EraseTest(PhotoEventCase):
         self.assertEqual(args[3:5], ["--box", "0.100000,0.200000,0.300000,0.400000"])
         self.assertEqual(args[5], "--mask")
         self.assertTrue(args[6].endswith("_effacer_cadre_masque.png"))
-        self.assertIn("PYTHONPATH=" + config.EMBEDKIT_DIR, env)
+        self.assertIn("PYTHONPATH=absent", env)
         self.assertIn("OFFLINE=1", env)
         # Vision n'est pas appele pour une photo JPEG
         self.assertFalse(os.path.exists(self.log))
@@ -397,7 +397,7 @@ fi
 
 FAKE_REFINE_PYTHON = """#!/bin/bash
 echo "$@" >> "%(log)s"
-echo "PYTHONPATH=$PYTHONPATH" >> "%(log)s"
+echo "PYTHONPATH=${PYTHONPATH-absent}" >> "%(log)s"
 %(body)s
 """
 
@@ -437,7 +437,7 @@ class RefineTest(PhotoEventCase):
         self.assertTrue(args[0].endswith("refine.py"))
         self.assertEqual(args[1:3], [self.photo, mask_call[2]])
         self.assertEqual(args[4:], ["--boxes", "0.1,0.2,0.3,0.6;0.5,0.1,0.3,0.8"])
-        self.assertIn("PYTHONPATH=" + config.EMBEDKIT_DIR, env)
+        self.assertIn("PYTHONPATH=absent", env)
         self.assertEqual(effect_call[0], "blur")
         refined = effect_call[effect_call.index("--use-mask") + 1]
         self.assertEqual(refined, args[3])

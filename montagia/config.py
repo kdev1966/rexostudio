@@ -224,7 +224,6 @@ SEGMENT_BIN = os.path.join(BIN_DIR, "rexo-segment")
 EFFECTS_ENV_DIR = os.path.join(PROJECT_DIR, ".effets")
 EFFECTS_PYTHON = os.path.join(EFFECTS_ENV_DIR, "venv", "bin", "python")
 EFFECTS_WORKER_DIR = os.path.join(PROJECT_DIR, "effects_worker")
-EMBEDKIT_DIR = os.path.join(PROJECT_DIR, "vendor", "embedkit")
 EMBEDKIT_CACHE = os.environ.get("EMBEDKIT_CACHE") or os.path.join(
     os.environ.get("KDEV_MODELS_DIR") or os.path.expanduser("~/.local/share/kdev-models"),
     "embedkit")
@@ -252,10 +251,10 @@ EFFECTCRAFT_PORT = int(os.environ.get("REXO_EFFECTCRAFT_PORT", "9879"))
 
 def effects_env() -> dict:
     """Variables d'environnement d'un programme de l'environnement d'effets :
-    embedkit du projet, magasin de modeles, aucun acces reseau."""
-    env = dict(os.environ, PYTHONPATH=EMBEDKIT_DIR, EMBEDKIT_CACHE=EMBEDKIT_CACHE,
-               EMBEDKIT_OFFLINE="1")
+    magasin de modeles, aucun acces reseau. embedkit est installe dans .effets/venv."""
+    env = dict(os.environ, EMBEDKIT_CACHE=EMBEDKIT_CACHE, EMBEDKIT_OFFLINE="1")
     env.pop("PYTHONHOME", None)
+    env.pop("PYTHONPATH", None)
     return env
 
 # --------------------------------------------------------------------------

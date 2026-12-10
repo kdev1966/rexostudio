@@ -32,7 +32,7 @@ CACHE="$HOME/Library/Caches/RexoStudio-version"
 WHISPER_LICENSE="https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.9.5/LICENSE"
 LLAMA_LICENSE="https://raw.githubusercontent.com/ggml-org/llama.cpp/b12428/LICENSE"
 
-[ -z "$(git status --porcelain -- montagia server commun effects_worker vendor installation scripts start.sh)" ] \
+[ -z "$(git status --porcelain -- montagia server commun effects_worker installation scripts start.sh)" ] \
   || fail "Des fichiers ne sont pas enregistrés dans git : faites le commit avant de préparer une version."
 
 echo "== 1/5  Tests"
@@ -66,7 +66,7 @@ OUT="$STAGE/Rexo Studio"
 rm -rf "$STAGE"
 mkdir -p "$OUT/app/bin" "$OUT/app/runtime" "$OUT/app/LICENCES"
 # Code versionne seulement (rien des evenements ni des caches)
-git ls-files -z montagia server commun effects_worker vendor installation start.sh \
+git ls-files -z montagia server commun effects_worker installation start.sh \
   scripts/install_launcher.sh scripts/make_icon.py scripts/effets-requirements.txt scripts/installer_animations.py \
   | xargs -0 -I{} ditto "{}" "$OUT/app/{}"
 cp bin/rexo-segment bin/rexo-launcher bin/whisper-cli bin/llama-server "$OUT/app/bin/"

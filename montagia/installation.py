@@ -13,6 +13,7 @@ decrits dans installation/composants.json (adresses, tailles, empreintes, licenc
 from __future__ import annotations
 
 import fnmatch
+import glob
 import hashlib
 import json
 import os
@@ -179,6 +180,23 @@ def embedkit_store() -> str:
 
 
 EFFECT_MODELS = ("mobilesam", "migan-512", "depth-anything-v2-small")
+EFFECTS_REQUIREMENTS = os.path.join(ROOT, "scripts", "effets-requirements.txt")
+
+
+def embedkit_version() -> str:
+    """Version d'embedkit demandee par scripts/effets-requirements.txt."""
+    with open(EFFECTS_REQUIREMENTS, encoding="utf-8") as fh:
+        found = re.search(r"/embedkit-([0-9][0-9.]*)-py3-none-any\.whl", fh.read())
+    return found.group(1) if found else ""
+
+
+def embedkit_installed() -> bool:
+    """embedkit est present dans .effets/venv a la version demandee (un environnement
+    installe avant le depot separe d'embedkit doit etre complete)."""
+    version = embedkit_version()
+    venv = os.path.dirname(os.path.dirname(config.EFFECTS_PYTHON))
+    return bool(version) and bool(glob.glob(os.path.join(
+        venv, "lib", "python3*", "site-packages", "embedkit-%s.dist-info" % version)))
 
 
 def component_state(comp: dict, states: dict = None) -> dict:
@@ -208,7 +226,7 @@ def component_state(comp: dict, states: dict = None) -> dict:
             return {"etat": "attente", "detail": "s'installe après EffectCraft"}
         return {"etat": "manquant", "detail": ""}
     if kind == "effets":
-        ok = os.access(config.EFFECTS_PYTHON, os.X_OK) and all(
+        ok = os.access(config.EFFECTS_PYTHON, os.X_OK) and embedkit_installed() and all(
             os.path.isdir(os.path.join(embedkit_store(), m)) for m in EFFECT_MODELS)
         return {"etat": "installe" if ok else "manquant", "detail": ""}
     return {"etat": "manquant", "detail": "type inconnu"}
@@ -487,8 +505,9 @@ class Installer(object):
             run([sys.executable, "-m", "venv", venv], 300)
         task.done, task.message = 1, "Bibliothèques d'IA (ONNX Runtime, OpenCV, NumPy)"
         run([config.EFFECTS_PYTHON, "-m", "pip", "install", "-q", "--disable-pip-version-check", "--require-hashes",
-             "--only-binary", ":all:", "-r", os.path.join(ROOT, "scripts", "effets-requirements.txt")], 3600)
-        env = dict(os.environ, PYTHONPATH=config.EMBEDKIT_DIR, EMBEDKIT_CACHE=embedkit_store())
+             "--only-binary", ":all:", "-r", EFFECTS_REQUIREMENTS], 3600)
+        env = dict(os.environ, EMBEDKIT_CACHE=embedkit_store())
+        env.pop("PYTHONPATH", None)
         os.makedirs(embedkit_store(), exist_ok=True)
         for i, model in enumerate(EFFECT_MODELS):
             task.done, task.message = 2 + 2 * i, "Modèle %s" % model
