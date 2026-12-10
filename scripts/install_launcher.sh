@@ -14,6 +14,8 @@
 # ---------------------------------------------------------------------------
 set -eu
 cd "$(dirname "$0")/.."
+# Python livre avec Rexo Studio (poste installe) en priorite
+[ -x runtime/python/bin/python3 ] && export PATH="$PWD/runtime/python/bin:$PATH"
 PROJECT="$(pwd)"
 DEST="${1:-$HOME/Desktop}"
 APP="$DEST/Rexo Studio.app"
@@ -60,45 +62,28 @@ cat > "$BUILD/Contents/Info.plist" <<PLIST
   <key>CFBundleIconFile</key><string>RexoStudio</string>
   <key>CFBundlePackageType</key><string>APPL</string>
   <key>CFBundleShortVersionString</key><string>1.0</string>
-  <key>LSMinimumSystemVersion</key><string>10.13</string>
+  <key>LSMinimumSystemVersion</key><string>12.0</string>
+  <key>LSUIElement</key><true/>
+  <key>NSDesktopFolderUsageDescription</key><string>Pour importer les vidéos et photos posées sur le Bureau.</string>
+  <key>NSDownloadsFolderUsageDescription</key><string>Pour importer les vidéos et photos reçues dans Téléchargements.</string>
+  <key>NSDocumentsFolderUsageDescription</key><string>Pour importer les vidéos et photos rangées dans Documents.</string>
+  <key>NSRemovableVolumesUsageDescription</key><string>Pour importer les vidéos et photos des cartes mémoire et des disques.</string>
+  <key>NSNetworkVolumesUsageDescription</key><string>Pour importer les vidéos et photos d'un disque réseau.</string>
 </dict>
 </plist>
 PLIST
 
 # --- lanceur ----------------------------------------------------------------
-cat > "$BUILD/Contents/MacOS/RexoStudio" <<LAUNCHER
-#!/bin/bash
-# Lanceur de Rexo Studio (genere par scripts/install_launcher.sh).
-PROJECT="$PROJECT"
-URL="http://127.0.0.1:$PORT"
-LOG="\$HOME/Library/Logs/RexoStudio.log"
-export PATH="/usr/local/bin:/opt/homebrew/bin:/usr/bin:/bin:/usr/sbin:/sbin"
-
-up() { curl -s --max-time 2 -o /dev/null -f "\$URL/api/status"; }
-alert() { osascript -e "display alert \"\$1\" message \"\$2\" as critical" >/dev/null 2>&1; }
-
-if ! up; then
-  if [ ! -x "\$PROJECT/start.sh" ]; then
-    alert "Rexo Studio est introuvable" "Dossier attendu : \$PROJECT"
-    exit 1
-  fi
-  mkdir -p "\$(dirname "\$LOG")"
-  cd "\$PROJECT" || exit 1
-  # Serveur detache du lanceur : il continue apres la fin de ce script.
-  # (Commande simple en arriere-plan : pas de sous-shell qui resterait en vie.)
-  MONTAGIA_NO_BROWSER=1 nohup ./start.sh > "\$LOG" 2>&1 &
-  for _ in \$(seq 1 90); do
-    sleep 1
-    up && break
-  done
-  if ! up; then
-    alert "Rexo Studio n'a pas démarré" "Le journal est ici : \$LOG"
-    exit 1
-  fi
-fi
-open "\$URL"
-LAUNCHER
+# Programme compile (native/launcher.c), pas un script : macOS ne demande l'acces
+# au Bureau, aux Telechargements et aux cartes memoire qu'a une application
+# identifiee. Le lanceur reste le parent de Rexo, signe avec BUNDLE_ID.
+LAUNCHER_BIN="bin/rexo-launcher"
+[ -x "$LAUNCHER_BIN" ] || { echo "$LAUNCHER_BIN absent : ./scripts/build_native.sh" >&2; exit 1; }
+cp "$LAUNCHER_BIN" "$BUILD/Contents/MacOS/RexoStudio"
 chmod +x "$BUILD/Contents/MacOS/RexoStudio"
+printf '%s\n%s\n' "$PROJECT" "$PORT" > "$BUILD/Contents/Resources/projet"
+codesign --force --sign - --identifier "$BUNDLE_ID" "$BUILD" >/dev/null 2>&1 \
+  || { echo "Signature de l'application impossible (codesign)" >&2; exit 1; }
 
 # --- installation -----------------------------------------------------------
 mkdir -p "$DEST"

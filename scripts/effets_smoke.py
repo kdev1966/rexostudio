@@ -1,6 +1,6 @@
 """Essai reel des modeles de l'environnement d'effets (lance par check_install.sh).
 
-S'execute avec .effets/venv/bin/python et PYTHONPATH=vendor/embedkit. Sur une image
+S'execute avec .effets/venv/bin/python (embedkit y est installe). Sur une image
 synthetique (aucune photo de client) : un disque rouge sur un fond en degrade.
   - MobileSAM detoure le disque a partir d'un cadre (recouvrement attendu > 0,8)
   - MI-GAN efface le disque (il ne doit plus rester de rouge)

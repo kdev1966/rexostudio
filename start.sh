@@ -10,7 +10,14 @@ cd "$(dirname "$0")"
 
 GREEN=$'\033[32m'; ORANGE=$'\033[38;5;208m'; RED=$'\033[31m'; DIM=$'\033[2m'; OFF=$'\033[0m'
 
-PY="$(command -v python3)"
+# Python livre avec Rexo Studio (runtime/, poste installe), sinon celui du systeme
+# (depot de developpement). Sur un Mac neuf, /usr/bin/python3 n'est qu'un appel a
+# installer les outils de developpement d'Apple : on ne s'en sert pas.
+if [ -x runtime/python/bin/python3 ]; then
+  PY="$PWD/runtime/python/bin/python3"
+else
+  PY="$(command -v python3)"
+fi
 if [ -z "$PY" ]; then
   echo "${RED}Python 3 introuvable.${OFF}"
   exit 1
@@ -22,6 +29,9 @@ fi
 GGUF="models/${MONTAGIA_GGUF:-gemma-4-E2B-it-Q4_0.gguf}"
 if [ "${MONTAGIA_LLM_BACKEND:-auto}" != "ollama" ] && [ -x bin/llama-server ] && [ -f "$GGUF" ]; then
   echo "${GREEN}●${OFF} IA locale : llama.cpp ($(basename "$GGUF" .gguf))"
+elif ! command -v ollama >/dev/null 2>&1; then
+  # Poste installe sans le module « Assistant photo » (facultatif) : rien a lancer
+  echo "${DIM}●${OFF} Assistant photo non installé (module facultatif de la page d'installation)"
 else
   if ! curl -s --max-time 2 http://127.0.0.1:11434/api/version >/dev/null 2>&1; then
     echo "${ORANGE}Démarrage d'Ollama...${OFF}"

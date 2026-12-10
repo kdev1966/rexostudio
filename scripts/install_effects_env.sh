@@ -2,12 +2,12 @@
 # ---------------------------------------------------------------------------
 # Installe l'environnement d'effets de Rexo Studio (M5), isole du systeme :
 #   .effets/python   Python 3.11.17 autonome (python-build-standalone, SHA-256 epingle)
-#   .effets/venv     ONNX Runtime, NumPy, OpenCV, PyYAML (versions et empreintes
+#   .effets/venv     embedkit, ONNX Runtime, NumPy, OpenCV, PyYAML (versions et empreintes
 #                    figees dans scripts/effets-requirements.txt, aucun paquet
 #                    compile depuis les sources)
 #   modeles          MobileSAM (detourage par clic ou cadre), MI-GAN (effacer un
 #                    objet), Depth Anything V2 Small (profondeur) : SHA-256 verifies
-#                    par embedkit (vendor/embedkit), dans le magasin partage
+#                    par embedkit (github.com/kdev1966/embedkit), dans le magasin partage
 #                    ~/.local/share/kdev-models/embedkit (KDEV_MODELS_DIR pour un autre)
 #
 # Le coeur de Rexo Studio reste en Python 3.9 sans dependance : il lance cet
@@ -63,10 +63,10 @@ if [ ! -x "$ENV_DIR/venv/bin/python" ]; then
 fi
 "$ENV_DIR/venv/bin/python" -m pip install -q --disable-pip-version-check \
   --require-hashes --only-binary :all: -r scripts/effets-requirements.txt
-ok "Paquets : $("$ENV_DIR/venv/bin/python" -c 'import onnxruntime, numpy, cv2; print("onnxruntime", onnxruntime.__version__, "numpy", numpy.__version__, "opencv", cv2.__version__)')"
+ok "Paquets : $("$ENV_DIR/venv/bin/python" -c 'import embedkit, onnxruntime, numpy, cv2; print("embedkit", embedkit.__version__, "onnxruntime", onnxruntime.__version__, "numpy", numpy.__version__, "opencv", cv2.__version__)')"
 
 # 3. Modeles (magasin partage ; un cache embedkit deja present sur la machine est repris)
-export PYTHONPATH="$ROOT/vendor/embedkit"
+unset PYTHONPATH
 export EMBEDKIT_CACHE="$MODELS_STORE"
 mkdir -p "$MODELS_STORE"
 for m in "${MODELS[@]}"; do

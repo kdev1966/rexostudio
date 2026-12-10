@@ -15,6 +15,10 @@
 //            froid, vintage-chaud, noir-et-blanc, lumineux, contraste, doux)
 //   crop     recadrage au format --ratio L:H (4:5, 9:16, 1:1, 16:9), le plus grand
 //            possible, centre sur les personnes trouvees par Vision
+//   trim     PNG detoure recadre au plus pres des personnes (sans Vision) ; reponse
+//            {"ok","width","height","box":[x,y,l,h],"cut_bottom"}
+//   card     carton de fin : <entree> = logo (ou -), --size LxH, --lines fichier JSON
+//            [[texte, taille relative], ...] ; texte par Core Text (arabe correct)
 //   enhance  photo amelioree : lumiere et couleurs (Apple), balance des blancs sur
 //            les zones blanches, relief ; --enhance applique la meme amelioration
 //            avant n'importe quel effet (Vision travaille alors sur la photo amelioree)
@@ -45,6 +49,7 @@
 // (message JSON {"ok":false,"error":..}). Tout reste sur la machine.
 
 import CoreImage
+import CoreText
 import Foundation
 import ImageIO
 import Metal
@@ -74,8 +79,132 @@ guard args.count >= 4 else {
 let effect = args[1]
 let input = URL(fileURLWithPath: args[2])
 let output = URL(fileURLWithPath: args[3])
-guard ["cutout", "mask", "bw", "blur", "uni", "style", "crop", "orient", "enhance"].contains(effect) else {
+guard ["cutout", "mask", "bw", "blur", "uni", "style", "crop", "orient", "enhance", "trim", "card"].contains(effect) else {
     fail("effet inconnu : \(effect)")
+}
+
+// Recadrage d'un PNG detoure au plus pres des personnes (pixels opaques a plus de
+// 50 %), pour qu'EffectCraft pose leurs pieds sur l'emplacement de la scene 3D.
+// Reponse : {"ok","width","height","box":[x,y,l,h],"cut_bottom"} ; cut_bottom : les
+// personnes touchent le bas de la photo (pas en pied).
+func trimTransparent() -> Never {
+    guard let source = CGImageSourceCreateWithURL(input as CFURL, nil),
+          let picture = CGImageSourceCreateImageAtIndex(source, 0, nil),
+          picture.alphaInfo != .none, picture.alphaInfo != .noneSkipLast, picture.alphaInfo != .noneSkipFirst
+    else { fail("image transparente (PNG RGBA) attendue") }
+    let w = picture.width, h = picture.height
+    var pixels = [UInt8](repeating: 0, count: w * h * 4)
+    let drawn = pixels.withUnsafeMutableBytes { buffer -> Bool in
+        guard let ctx = CGContext(data: buffer.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                                  bytesPerRow: w * 4, space: CGColorSpaceCreateDeviceRGB(),
+                                  bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { return false }
+        ctx.draw(picture, in: CGRect(x: 0, y: 0, width: w, height: h))
+        return true
+    }
+    if !drawn { fail("lecture de l'image impossible") }
+    var x0 = w, y0 = h, x1 = -1, y1 = -1            // lignes du bitmap : de haut en bas
+    for y in 0..<h {
+        let row = y * w * 4
+        for x in 0..<w where pixels[row + x * 4 + 3] > 127 {
+            if x < x0 { x0 = x }
+            if x > x1 { x1 = x }
+            if y < y0 { y0 = y }
+            y1 = y
+        }
+    }
+    if x1 < 0 { fail("détourage vide : aucune personne") }
+    let box = CGRect(x: x0, y: y0, width: x1 - x0 + 1, height: y1 - y0 + 1)
+    guard let cropped = picture.cropping(to: box),
+          let dest = CGImageDestinationCreateWithURL(output as CFURL, "public.png" as CFString, 1, nil)
+    else { fail("recadrage impossible") }
+    CGImageDestinationAddImage(dest, cropped, nil)
+    if !CGImageDestinationFinalize(dest) { fail("écriture impossible") }
+    let info: [String: Any] = [
+        "ok": true, "width": x1 - x0 + 1, "height": y1 - y0 + 1, "box": [x0, y0, x1 - x0 + 1, y1 - y0 + 1],
+        "cut_bottom": y1 + 1 >= h - max(2, h / 200)]
+    print(String(data: try! JSONSerialization.data(withJSONObject: info), encoding: .utf8)!)
+    exit(0)
+}
+if effect == "trim" {
+    trimTransparent()
+}
+
+// Carton de fin (rexo-segment card <logo|-> <sortie.png> --size LxH --lines <json>) :
+// fond noir, logo centre, lignes de texte dessinees par Core Text (arabe lie et de
+// droite a gauche, textes mixtes). json : [[texte, taille relative], ...].
+func drawCard() -> Never {
+    let size = (option("--size") ?? "1920x1080").split(separator: "x").compactMap { Int($0) }
+    guard size.count == 2, size[0] > 0, size[1] > 0 else { fail("taille invalide (LxH)") }
+    let W = size[0], H = size[1]
+    var texts: [(String, Double)] = []
+    if let path = option("--lines"), let data = FileManager.default.contents(atPath: path),
+       let rows = try? JSONSerialization.jsonObject(with: data) as? [[Any]] {
+        for row in rows where row.count == 2 {
+            if let text = row[0] as? String, let k = (row[1] as? NSNumber)?.doubleValue { texts.append((text, k)) }
+        }
+    }
+    var logo: CGImage? = nil
+    if args[2] != "-" {
+        guard let src = CGImageSourceCreateWithURL(input as CFURL, nil),
+              let img = CGImageSourceCreateImageAtIndex(src, 0, nil) else { fail("logo illisible") }
+        logo = img
+    }
+    let space = CGColorSpace(name: CGColorSpace.sRGB)!
+    guard let ctx = CGContext(data: nil, width: W, height: H, bitsPerComponent: 8, bytesPerRow: 0, space: space,
+                              bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) else { fail("dessin impossible") }
+    ctx.setFillColor(CGColor(srgbRed: 0, green: 0, blue: 0, alpha: 1))
+    ctx.fill(CGRect(x: 0, y: 0, width: W, height: H))
+    let base = Double(min(W, H))
+    let big = base * 0.075, gap = base * 0.025
+    let lines: [(CTLine, Double, Double)] = texts.enumerated().map { i, item in
+        let font = CTFontCreateWithName((i == 0 ? "HelveticaNeue-Medium" : "HelveticaNeue") as CFString,
+                                        CGFloat(big * item.1), nil)
+        let gray: CGFloat = i == 0 ? 1.0 : 0.85
+        let attrs: [NSAttributedString.Key: Any] = [
+            NSAttributedString.Key(kCTFontAttributeName as String): font,
+            NSAttributedString.Key(kCTForegroundColorAttributeName as String):
+                CGColor(srgbRed: gray, green: gray, blue: gray, alpha: 1)]
+        let line = CTLineCreateWithAttributedString(NSAttributedString(string: item.0, attributes: attrs))
+        var ascent: CGFloat = 0, descent: CGFloat = 0, leading: CGFloat = 0
+        let width = CTLineGetTypographicBounds(line, &ascent, &descent, &leading)
+        return (line, width, big * item.1)
+    }
+    let block = lines.reduce(0.0) { $0 + $1.2 } + gap * Double(max(0, lines.count - 1))
+    var logoW = 0.0, logoH = 0.0
+    if let img = logo {
+        let boxW = Double(W) * 0.6, boxH = Double(H) * (H > W ? 0.30 : 0.34)
+        let k = min(boxW / Double(img.width), boxH / Double(img.height))
+        logoW = Double(img.width) * k; logoH = Double(img.height) * k
+    }
+    let between = (logo != nil && !lines.isEmpty) ? base * 0.05 : 0
+    var top = (Double(H) - (logoH + between + block)) / 2     // depuis le haut
+    if let img = logo {
+        ctx.interpolationQuality = .high
+        ctx.draw(img, in: CGRect(x: (Double(W) - logoW) / 2, y: Double(H) - top - logoH, width: logoW, height: logoH))
+        top += logoH + between
+    }
+    for (line, width, fontSize) in lines {
+        let scale = width > Double(W) * 0.9 ? Double(W) * 0.9 / width : 1.0     // ligne trop longue
+        ctx.saveGState()
+        let baseline = Double(H) - top - fontSize * 0.8
+        ctx.translateBy(x: (Double(W) - width * scale) / 2, y: baseline)
+        ctx.scaleBy(x: CGFloat(scale), y: CGFloat(scale))
+        ctx.textPosition = .zero
+        CTLineDraw(line, ctx)
+        ctx.restoreGState()
+        top += fontSize + gap
+    }
+    guard let image = ctx.makeImage(),
+          let dest = CGImageDestinationCreateWithURL(output as CFURL, "public.png" as CFString, 1, nil)
+    else { fail("écriture impossible") }
+    CGImageDestinationAddImage(dest, image, nil)
+    if !CGImageDestinationFinalize(dest) { fail("écriture impossible") }
+    print(String(data: try! JSONSerialization.data(withJSONObject: ["ok": true, "width": W, "height": H]),
+                 encoding: .utf8)!)
+    exit(0)
+}
+if effect == "card" {
+    drawCard()
 }
 var quality = VNGeneratePersonSegmentationRequest.QualityLevel.accurate
 if let q = option("--quality") {

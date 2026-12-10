@@ -399,8 +399,14 @@ class ClipDroneCase(unittest.TestCase):
         selection = mock.Mock(return_value={"path": "/x.fcproj", "clips": 3, "duration": 60, "valid": True})
         self.to_fc.return_value = {"project": "/x.fcproj", "items": [1, 2]}
         with mock.patch.object(studio.rushes, "send_to_filmcraft", selection), \
+                mock.patch.object(studio, "media_info", return_value={"duration": 16.0, "audio": True}), \
+                mock.patch.object(moments, "load_trims", return_value={"01_Rushes/a.mp4": [1.0, 7.0]}), \
                 mock.patch.object(filmcraft, "open_in_app") as opened:
             result = studio.finish_in_filmcraft(Job("filmcraft"), self.event)
+        head = selection.call_args.kwargs["head"]
+        self.assertEqual([h["name"] for h in head], ["Générique", "Clip 3D"])     # en tete, pas le teaser
+        self.assertEqual(head[0]["duration"], 16.0)
+        self.assertEqual(selection.call_args.kwargs["trims"], {"01_Rushes/a.mp4": [1.0, 7.0]})
         bins = {c[1]["bin_name"]: c[0][1] for c in self.to_fc.call_args_list}
         self.assertEqual(sorted(bins), ["Détourages", "Génériques"])           # pas les sous-titres
         self.assertEqual(len(bins["Génériques"]), 2)

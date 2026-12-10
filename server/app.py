@@ -20,11 +20,13 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from montagia import (ai, animations, assistant, config, effectcraft, effects, events,  # noqa: E402
-                      filmcraft, moments, music, photocraft, rushes, studio, tools, trash)
+from montagia import (ai, animations, assistant, carton, config, effectcraft, effects,  # noqa: E402
+                      events, filmcraft, moments, music, parametres, parcours, photocraft, rushes, studio,
+                      tools, trash)
 from montagia.jobs import MANAGER  # noqa: E402
 
 _FINAL_STATUSES = ("done", "error", "cancelled")
+UNINSTALLER = "Désinstaller Rexo Studio.command"     # a la racine de l'application installee
 
 
 class _Stage(object):
@@ -78,6 +80,31 @@ def pick_folder(prompt: str, start: str) -> str:
         raise RuntimeError("Fenêtre du Finder impossible : %s" % (proc.stderr.strip() or proc.returncode))
     path = proc.stdout.strip()
     return path.rstrip("/") or ("/" if path else "")
+
+
+_PICK_FILE_SCRIPT = """on run argv
+    set previous to path to frontmost application as text
+    tell application "Finder"
+        activate
+        try
+            set chosen to choose file with prompt (item 1 of argv) of type {"public.png", "public.jpeg"} default location (POSIX file (item 2 of argv) as alias)
+        on error number -128
+            tell application previous to activate
+            return ""
+        end try
+    end tell
+    tell application previous to activate
+    return POSIX path of chosen
+end run"""
+
+
+def pick_image(prompt: str) -> str:
+    """Image PNG ou JPEG choisie dans la fenetre du Finder, ou "" si annule."""
+    proc = subprocess.run(["osascript", "-", prompt, os.path.expanduser("~")], input=_PICK_FILE_SCRIPT,
+                          text=True, capture_output=True, timeout=900)
+    if proc.returncode != 0:
+        raise RuntimeError("Fenêtre du Finder impossible : %s" % (proc.stderr.strip() or proc.returncode))
+    return proc.stdout.strip()
 
 
 def _do_moments(job, event_dir: str, data: dict) -> dict:
@@ -211,11 +238,20 @@ class StudioHandler(BaseHTTPRequestHandler):
             data, ensure_ascii=False)).encode("utf-8"))
         self.wfile.flush()
 
-    def _body_json(self):
+    def _read_body(self) -> bytes:
+        """Corps de la requete, lu une fois pour toutes au debut de do_POST. Une route qui
+        ne s'en sert pas le laisserait sinon dans la connexion : la requete suivante du
+        navigateur (connexion reutilisee) arriverait precedee de « {} » et serait refusee
+        (« Unsupported method ('{}POST') », HTTP 501)."""
         length = int(self.headers.get("Content-Length") or 0)
-        if length <= 0:
+        return self.rfile.read(length) if length > 0 else b""
+
+    def _body_json(self):
+        raw = getattr(self, "_body", None)
+        if raw is None:
+            raw = self._body = self._read_body()
+        if not raw:
             return {}
-        raw = self.rfile.read(length)
         try:
             return json.loads(raw.decode("utf-8"))
         except ValueError:
@@ -239,6 +275,10 @@ class StudioHandler(BaseHTTPRequestHandler):
                 return self._api_events()
             if route == "/api/events/detail":
                 return self._api_event_detail(query)
+            if route == "/api/parametres":
+                return self._api_params()
+            if route == "/api/parametres/image":
+                return self._api_params_image(query)
             if route == "/api/sources":
                 return self._json({"sources": rushes.list_sources()})
             if route.startswith("/api/jobs/"):
@@ -261,6 +301,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         route = parsed.path
         if not self._request_allowed(post=True):
             return self._reject()
+        self._body = self._read_body()
         try:
             if route == "/api/events/create":
                 return self._api_event_create()
@@ -272,6 +313,14 @@ class StudioHandler(BaseHTTPRequestHandler):
                 os.makedirs(config.MUSIC_DIR, exist_ok=True)
                 subprocess.Popen(["open", config.MUSIC_DIR])
                 return self._json({"ok": True, "path": config.MUSIC_DIR})
+            if route == "/api/parametres":
+                return self._api_params_save()
+            if route == "/api/parametres/logo":
+                return self._api_params_logo()
+            if route == "/api/parametres/apercu":
+                return self._api_params_preview()
+            if route == "/api/desinstaller":
+                return self._api_uninstall()
             if route == "/api/events/import":
                 return self._event_job("import", "Import de carte", _do_import)
             if route == "/api/events/analyze":
@@ -287,6 +336,8 @@ class StudioHandler(BaseHTTPRequestHandler):
                                        lambda j, d, _data: studio.finish_in_filmcraft(j, d))
             if route == "/api/events/photo":
                 return self._api_event_photo()
+            if route == "/api/events/parcours":
+                return self._api_parcours()
             if route == "/api/events/keep":
                 return self._api_event_keep()
             if route == "/api/events/delete":
@@ -420,7 +471,7 @@ class StudioHandler(BaseHTTPRequestHandler):
         return self._json({
             "root": config.EVENTS_DIR,
             "types": [{"key": k, "label": v} for k, v in events.TYPES],
-            "events": events.list_events(config.EVENTS_DIR),
+            "events": [dict(e, parcours=parcours.badge(e["path"])) for e in events.list_events(config.EVENTS_DIR)],
         })
 
     def _api_event_create(self):
@@ -458,6 +509,75 @@ class StudioHandler(BaseHTTPRequestHandler):
             _PICK_LOCK.release()
         return self._json({"path": path})
 
+    # -- parametres du photographe (studio, contact, logo, carton de fin) -----
+    def _params_reply(self, data=None):
+        data = data or parametres.load()
+        return self._json(dict(data, card=parametres.has_card(data), folder=parametres.folder()))
+
+    def _api_params(self):
+        return self._params_reply()
+
+    def _api_params_save(self):
+        try:
+            data = parametres.save(self._body_json())
+        except parametres.ParametresError as exc:
+            return self._error(exc)
+        return self._params_reply(data)
+
+    def _api_params_logo(self):
+        """Logo choisi dans le Finder (copie dans les parametres), ou retire."""
+        if self._body_json().get("clear"):
+            return self._params_reply(parametres.clear_logo())
+        if not _PICK_LOCK.acquire(blocking=False):
+            return self._error("Une fenêtre du Finder est déjà ouverte", 409)
+        try:
+            path = pick_image("Logo du studio (PNG transparent de préférence)")
+        except (RuntimeError, subprocess.TimeoutExpired) as exc:
+            return self._error(exc, 500)
+        finally:
+            _PICK_LOCK.release()
+        if not path:
+            return self._params_reply()
+        try:
+            data = parametres.set_logo(path)
+        except parametres.ParametresError as exc:
+            return self._error(exc)
+        return self._params_reply(data)
+
+    def _api_params_preview(self):
+        """Image du carton de fin, telle qu'elle suivra le generique (16:9) ou le teaser (9:16)."""
+        vertical = bool(self._body_json().get("vertical"))
+        out = os.path.join(parametres.folder(), "apercu-carton.png")
+        os.makedirs(parametres.folder(), exist_ok=True)
+        try:
+            carton.preview(parametres.load(), out, *((540, 960) if vertical else (1280, 720)))
+        except (carton.CartonError, tools.CommandError) as exc:
+            return self._error(exc)
+        return self._json({"ok": True, "stamp": int(time.time() * 1000)})
+
+    def _api_uninstall(self):
+        """Lance le desinstalleur de l'application installee (ses propres fenetres
+        demandent confirmation, puis il ferme Rexo et range tout a la Corbeille)."""
+        script = os.path.join(config.PROJECT_DIR, UNINSTALLER)
+        if not os.path.isfile(script):
+            return self._error("Désinstallation possible seulement sur un Mac où Rexo Studio a été "
+                               "installé (pas depuis le dépôt de développement)", 409)
+        if MANAGER.busy():
+            return self._error("Un traitement est en cours : attendez la fin avant de désinstaller", 409)
+        subprocess.Popen(["open", script])
+        return self._json({"ok": True})
+
+    def _api_params_image(self, query):
+        """Logo ou apercu du carton : seulement ces deux fichiers du dossier des parametres."""
+        which = (query.get("which") or [""])[0]
+        path = parametres.logo_path() if which == "logo" else (
+            os.path.join(parametres.folder(), "apercu-carton.png") if which == "apercu" else "")
+        if not path or not os.path.isfile(path):
+            return self._error("Image introuvable", 404)
+        with open(path, "rb") as fh:
+            body = fh.read()
+        return self._send(200, body, mimetypes.guess_type(path)[0] or "image/png", {"Cache-Control": "no-cache"})
+
     @staticmethod
     def _event_dir(event_id) -> str:
         return events.event_path(config.EVENTS_DIR, str(event_id or ""))
@@ -469,19 +589,36 @@ class StudioHandler(BaseHTTPRequestHandler):
         except events.EventError as exc:
             return self._error(exc, 404)
         state = rushes.load_state(event_dir)
+        clips, photos = rushes.clip_list(event_dir), rushes.photo_list(event_dir)
+        found, renders = moments.load(event_dir), studio.renders(event_dir)
         return self._json({
             "event": events.summary(config.EVENTS_DIR, event_id),
-            "clips": rushes.clip_list(event_dir),
-            "photos": rushes.photo_list(event_dir),
+            "clips": clips,
+            "photos": photos,
             "cards": rushes.card_list(event_dir),
             "issues": rushes.ISSUES,
             "imports": state.get("imports", []),
             "effects": effects.catalog(),
             "studio": studio.status(),
-            "moments": moments.load(event_dir),
+            "moments": found,
             "musics": [{k: m[k] for k in ("id", "name", "source")} for m in music.library(event_dir)],
-            "renders": studio.renders(event_dir),
+            "renders": renders,
+            "parcours": parcours.status(event_dir, clips, photos, found, renders),
         })
+
+    def _api_parcours(self):
+        """Choix du parcours guide : moments gardes, photos validees, pas de clip 3D."""
+        data = self._body_json()
+        try:
+            event_dir = self._event_dir(data.get("id"))
+            if "keep_moments" in data:
+                parcours.keep_moments(event_dir, [str(k) for k in data.get("keep_moments") or []])
+            parcours.save_flags(event_dir, data)
+        except events.EventError as exc:
+            return self._error(exc, 404)
+        except parcours.ParcoursError as exc:
+            return self._error(exc, 400)
+        return self._json(parcours.status(event_dir))
 
     def _api_event_photo(self):
         """Photo choisie (ou non) pour le montage ; cadre autour des maries garde pour le clip."""
@@ -650,6 +787,24 @@ class StudioHandler(BaseHTTPRequestHandler):
                            "keep_sound": bool(data.get("keep_sound"))}
                 recipe_func = studio.generique if recipe == "generique" else studio.teaser
                 func = lambda j: recipe_func(j, event_dir, **options)  # noqa: E731
+            elif recipe == "tout":
+                # Parcours guide : premiere photo choisie pour le montage, premiere animation
+                chosen = [p for p in rushes.photo_list(event_dir) if p.get("montage")]
+                anims = animations.catalog()
+                flags = parcours.load_flags(event_dir)
+                use_clip = bool(chosen and anims and not flags["no_clip"])
+                try:
+                    music_path = music.resolve(event_dir, str(data["music"])) if data.get("music") else ""
+                except music.MusicError as exc:
+                    return self._error(exc, 400)
+                only = [k for k in (data.get("only") or []) if k in ("generique", "teaser", "clip")] or None
+                options = {"title": title, "subtitle": subtitle, "title_model": title_model,
+                           "music_path": music_path, "keep_sound": bool(data.get("keep_sound")),
+                           "photo": chosen[0]["path"] if use_clip else "",
+                           "animation": str(data.get("animation") or (anims[0]["id"] if anims else "")),
+                           "photo_box": chosen[0].get("box") if use_clip else None, "only": only}
+                name = os.path.basename(event_dir)
+                func = lambda j: studio.prepare_all(j, event_dir, **options)  # noqa: E731
             elif recipe == "sous-titres":
                 rel = str(data.get("rel") or "")
                 events.item_path(config.EVENTS_DIR, os.path.basename(event_dir), rel)   # chemin verifie

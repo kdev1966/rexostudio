@@ -119,8 +119,13 @@ $('#btn-quit').addEventListener('click', async () => {
 function showView(name) {
   $('#view-events').classList.toggle('hidden', name !== 'events');
   $('#view-event').classList.toggle('hidden', name !== 'event');
-  if (name !== 'event') { $('#evd-player').pause(); $('#mt-player').pause(); }
-  if (name === 'events') loadEvents();
+  $('#view-params').classList.toggle('hidden', name !== 'params');
+  if (name !== 'event') {
+    $('#evd-player').pause(); $('#mt-player').pause();
+    $('#gd-memo').classList.add('hidden'); $('#gd-journal').classList.add('hidden');
+  }
+  if (name === 'events') { loadEvents(); loadParamsHint(); }
+  if (name === 'params') loadParams();
 }
 
 /* ------------------------------------------------------------------ */
@@ -246,6 +251,8 @@ function renderEvents() {
       '<p class="ev-names" dir="auto">' + highlight(e.names, words) + '</p>' +
       (e.place ? '<p class="ev-place" dir="auto">📍 ' + highlight(e.place, words) + '</p>' : '') +
       (e.notes ? '<p class="ev-notes" dir="auto">' + highlight(e.notes, words) + '</p>' : '') +
+      (e.parcours && e.parcours.label ? '<span class="ev-stage s' + Number(e.parcours.step) +
+        (e.parcours.todo === 'fini' ? ' fini' : '') + '">' + escapeHtml(e.parcours.label) + '</span>' : '') +
       '<div class="ev-stats">' + escapeHtml(evStats(e)) + '</div>' +
       '<div class="ev-folders">' + folders + '</div>' +
       '<div class="btn-row ev-actions">' +
@@ -377,6 +384,7 @@ async function openDerush(id) {
   $('#mt-player-box').classList.add('hidden');
   if (other) { EVD.photo = ''; EVD.titled = false; }
   showPart(other ? 'video' : EVD.part);
+  guideOpened();
   await loadDerush();
   loadSources();
 }
@@ -415,6 +423,7 @@ async function loadDerush() {
     EVD.moments = data.moments || null;
     EVD.renders = data.renders || [];
     EVD.musics = data.musics || [];
+    EVD.parcours = data.parcours || null;
     const e = data.event;
     $('#evd-type').textContent = e.type_label;
     $('#evd-type').className = 'ev-type t-' + e.type;
@@ -426,6 +435,7 @@ async function loadDerush() {
     renderPhotos();
     renderMoments();
     renderMontage();
+    renderGuide();
   } catch (err) {
     toast(err.message, true);
   }
@@ -1519,3 +1529,108 @@ $('#dv-run').addEventListener('click', () => {
   toast('Détourage vidéo lancé en tâche de fond : il arrivera dans 06_Rendus/Videos_detourees');
   derushJob('/api/events/studio', body);
 });
+
+/* ------------------------------------------------------------------ */
+/* Parametres du studio : rien n'est code en dur, le photographe remplit */
+/* ------------------------------------------------------------------ */
+
+const PR = { vertical: false };
+const PR_FIELDS = ['studio', 'photographe', 'telephone', 'site'];
+
+function prMessage(text, kind) {
+  const el = $('#pr-msg');
+  el.textContent = text || '';
+  el.className = 'tiny ' + (kind || '');
+}
+
+function showParams(data) {
+  PR_FIELDS.forEach((k) => { $('#pr-' + k).value = data[k] || ''; });
+  $('#pr-carton').checked = data.carton !== false;
+  $('#pr-logo-box').innerHTML = data.logo
+    ? '<img alt="Logo" src="/api/parametres/image?which=logo&t=' + Date.now() + '">'
+    : '<span class="tiny muted">Aucun logo</span>';
+  $('#pr-logo-clear').classList.toggle('hidden', !data.logo);
+  refreshCardPreview(data);
+}
+
+async function refreshCardPreview(data) {
+  const box = $('#pr-preview');
+  if (!(data.studio || data.photographe || data.logo)) {
+    box.innerHTML = '<span class="tiny muted">Remplissez le nom du studio ou choisissez un logo pour voir le carton</span>';
+    return;
+  }
+  if (!data.carton) {
+    box.innerHTML = '<span class="tiny muted">Carton de fin désactivé : vos vidéos n\'en auront pas</span>';
+    return;
+  }
+  box.innerHTML = '<span class="tiny muted">Aperçu…</span>';
+  try {
+    const r = await post('/api/parametres/apercu', { vertical: PR.vertical });
+    box.innerHTML = '<img alt="Aperçu du carton de fin" src="/api/parametres/image?which=apercu&t=' + r.stamp + '">';
+  } catch (e) {
+    box.innerHTML = '<span class="tiny" style="color:var(--err)">' + escapeHtml(e.message) + '</span>';
+  }
+}
+
+async function loadParams() {
+  prMessage('');
+  try { showParams(await api('/api/parametres')); } catch (e) { prMessage(e.message, 'err'); }
+}
+
+async function loadParamsHint() {
+  try {
+    const d = await api('/api/parametres');
+    $('#params-hint').classList.toggle('hidden', !!(d.studio || d.photographe || d.logo));
+  } catch (e) { /* indication facultative */ }
+}
+
+$('#btn-params').addEventListener('click', () => showView('params'));
+$('#params-back').addEventListener('click', () => showView('events'));
+$('#params-hint-link').addEventListener('click', (e) => { e.preventDefault(); showView('params'); });
+
+$('#params-form').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const body = { carton: $('#pr-carton').checked };
+  PR_FIELDS.forEach((k) => { body[k] = $('#pr-' + k).value; });
+  $('#pr-save').disabled = true;
+  try {
+    showParams(await post('/api/parametres', body));
+    prMessage('Enregistré', 'ok');
+  } catch (err) {
+    prMessage(err.message, 'err');
+  } finally {
+    $('#pr-save').disabled = false;
+  }
+});
+
+$('#pr-logo-pick').addEventListener('click', async () => {
+  prMessage('Choisissez le logo dans la fenêtre du Finder…');
+  try {
+    showParams(await post('/api/parametres/logo', {}));
+    prMessage('');
+  } catch (err) { prMessage(err.message, 'err'); }
+});
+
+$('#pr-logo-clear').addEventListener('click', async () => {
+  try { showParams(await post('/api/parametres/logo', { clear: true })); } catch (err) { prMessage(err.message, 'err'); }
+});
+
+$$('#pr-formats .filter').forEach((b) => b.addEventListener('click', async () => {
+  $$('#pr-formats .filter').forEach((x) => x.classList.toggle('active', x === b));
+  PR.vertical = b.dataset.vertical === '1';
+  try { refreshCardPreview(await api('/api/parametres')); } catch (err) { prMessage(err.message, 'err'); }
+}));
+
+$('#pr-uninstall').addEventListener('click', async () => {
+  const msg = $('#pr-uninstall-msg');
+  msg.style.color = '';
+  try {
+    await post('/api/desinstaller', {});
+    msg.textContent = 'Répondez à la fenêtre de désinstallation : Rexo Studio se fermera ensuite.';
+  } catch (err) {
+    msg.style.color = 'var(--err)';
+    msg.textContent = err.message;
+  }
+});
+
+loadParamsHint();

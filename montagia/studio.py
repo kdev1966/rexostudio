@@ -16,11 +16,13 @@ de l'evenement et sont effaces a la fin ; le resultat va dans 06_Rendus.
 from __future__ import annotations
 
 import datetime
+import json
 import os
 import shutil
+import subprocess
 import time
 
-from . import animations, effectcraft, effects, filmcraft, moments, music, rushes, tools, transcribe
+from . import animations, carton, config, effectcraft, effects, filmcraft, moments, music, rushes, tools, transcribe
 
 CLIPS_DIR = os.path.join("06_Rendus", "Clips_3D")
 GENERIQUES_DIR = os.path.join("06_Rendus", "Generiques")
@@ -70,6 +72,11 @@ RECIPES = {
         "label": "Détourage vidéo",
         "steps": ["EffectCraft : suivi de la personne (SAM 2.1) et rendu avec transparence",
                   "FilmCraft : ajout au projet de l'événement"],
+    },
+    "tout": {
+        "label": "Générique, teaser et clip 3D",
+        "steps": ["Générique des moments forts", "Teaser vertical", "Clip drone 3D",
+                  "Notification du Mac"],
     },
     "sous-titres": {
         "label": "Sous-titres d'un discours",
@@ -271,12 +278,23 @@ def generique(job, event_dir: str, count: int = 6, window: float = moments.WINDO
         if isinstance(exc, effectcraft.EffectCraftError):
             raise StudioError(str(exc)) from exc
         raise
+    _add_card(job, out, result)
     _add_music(job, out, music_path, parts, keep_sound, steps[2], result)
     job.set_progress(0.96, steps[3])
     result["filmcraft"] = _send_to_filmcraft(event_dir, out, "Génériques", log, to_filmcraft)
     result["path"] = os.path.relpath(out, event_dir)
     log("Générique enregistré : %s (%.0f s en tout)" % (result["path"], time.time() - started))
     return result
+
+
+def _add_card(job, out: str, result: dict) -> None:
+    """Carton de fin des Parametres (logo, studio, contact), avant la musique pour
+    qu'elle le couvre. Un echec n'efface pas la video : elle reste sans carton."""
+    result["carton"] = False
+    try:
+        result["carton"] = carton.append(out, log=job.add_log)
+    except (carton.CartonError, tools.CommandError) as exc:
+        job.add_log("Carton de fin impossible (%s) : la vidéo reste sans carton" % exc)
 
 
 def _add_music(job, out: str, music_path: str, parts: list, keep_sound: bool, step: str, result: dict) -> None:
@@ -360,6 +378,7 @@ def teaser(job, event_dir: str, count: int = 8, window: float = moments.WINDOW, 
         if isinstance(exc, effectcraft.EffectCraftError):
             raise StudioError(str(exc)) from exc
         raise
+    _add_card(job, out, result)
     _add_music(job, out, music_path, parts, keep_sound, steps[3], result)
     job.set_progress(0.96, steps[4])
     result["filmcraft"] = _send_to_filmcraft(event_dir, out, "Teasers", log, to_filmcraft)
@@ -482,11 +501,97 @@ class _Scaled(object):
         self.job.set_progress(self.start + (self.end - self.start) * value, step)
 
 
+def notify(title: str, message: str) -> None:
+    """Notification du Mac (le photographe a pu quitter l'ecran pendant le travail)."""
+    script = 'on run argv\n display notification (item 2 of argv) with title (item 1 of argv) sound name "Glass"\nend run'
+    try:
+        subprocess.run(["osascript", "-e", script, title, message], capture_output=True, timeout=15)
+    except (OSError, subprocess.SubprocessError):
+        pass
+
+
+def prepare_all(job, event_dir: str, title: str = "", subtitle: str = "",
+                title_model: str = effectcraft.DEFAULT_TITLE, music_path: str = "", keep_sound: bool = False,
+                photo: str = "", animation: str = "", photo_box=None, only=None) -> dict:
+    """Parcours guide, « Tout preparer » : generique, teaser, puis clip 3D (si une photo est
+    choisie), a la suite, sans les envoyer a FilmCraft (derniere etape du parcours). Un echec
+    n'arrete pas les suivants ; notification du Mac a la fin. only : les rendus a refaire."""
+    log = job.add_log
+    started = time.time()
+    common = {"title": title, "subtitle": subtitle, "title_model": title_model, "to_filmcraft": False}
+    plan = [("generique", "Générique", lambda j: generique(j, event_dir, music_path=music_path,
+                                                          keep_sound=keep_sound, **common)),
+            ("teaser", "Teaser vertical", lambda j: teaser(j, event_dir, music_path=music_path,
+                                                          keep_sound=keep_sound, **common))]
+    if photo and animation:
+        plan.append(("clip", "Clip 3D", lambda j: clip_drone(j, event_dir, photo, animation, box=photo_box,
+                                                            **common)))
+    if only:
+        plan = [p for p in plan if p[0] in only]
+    if not plan:
+        raise StudioError("Rien à préparer")
+    done, failed = {}, {}
+    for i, (key, label, func) in enumerate(plan):
+        stage = _Scaled(job, i / len(plan), (i + 1) / len(plan))
+        job.set_progress(i / len(plan), "%s (%d/%d)" % (label, i + 1, len(plan)))
+        log("— %s —" % label)
+        try:
+            done[key] = func(stage)
+        except Exception as exc:          # noqa: BLE001 - chaque rendu est rapporte, les suivants continuent
+            failed[key] = str(exc)
+            log("%s impossible : %s" % (label, exc))
+    minutes = (time.time() - started) / 60
+    if failed and not done:
+        notify("Rexo Studio", "Échec de la préparation : voyez le journal")
+        raise StudioError("Aucune vidéo n'a pu être faite : %s" % "; ".join(failed.values()))
+    notify("Rexo Studio", "%d vidéo(s) prête(s) en %.0f min%s" % (
+        len(done), minutes, " — %d en échec" % len(failed) if failed else ""))
+    return {"done": done, "failed": failed, "minutes": round(minutes, 1)}
+
+
+HEAD_KINDS = ("Générique", "Clip 3D")      # en tete du film ; le teaser vertical reste au chutier
+
+
+def _timeline_head(event_dir: str, log=lambda _m: None) -> list:
+    """Dernier generique et dernier clip 3D, au format de filmcraft.build_selection."""
+    latest = {}
+    for item in renders(event_dir):              # du plus recent au plus ancien, par sorte
+        if item["kind"] in HEAD_KINDS and item["kind"] not in latest:
+            latest[item["kind"]] = item
+    head = []
+    for kind in HEAD_KINDS:
+        item = latest.get(kind)
+        if not item:
+            continue
+        try:
+            info = media_info(item["path"])
+        except (tools.CommandError, ValueError) as exc:
+            log("%s illisible, laissé hors de la timeline : %s (%s)" % (kind, item["name"], exc))
+            continue
+        if info["duration"] <= 0:
+            continue
+        head.append({"path": item["path"], "start": 0.0, "duration": info["duration"], "name": kind,
+                     "has_audio": info["audio"], "note": "Rexo Studio : %s" % item["name"]})
+    return head
+
+
+def media_info(path: str) -> dict:
+    out = tools.run([config.ffprobe_bin(), "-v", "error", "-show_entries", "stream=codec_type:format=duration",
+                     "-of", "json", path], timeout=60)
+    data = json.loads(out or "{}")
+    return {"duration": float((data.get("format") or {}).get("duration") or 0),
+            "audio": any(s.get("codec_type") == "audio" for s in data.get("streams") or [])}
+
+
 def finish_in_filmcraft(job, event_dir: str) -> dict:
     """Fin du travail dans Rexo : les rushes gardes en sequence (dans l'ordre du tournage)
     et les rendus de la chaine dans leurs chutiers, un seul projet FilmCraft ouvert pour
     finir le film (effets, post-production, etalonnage)."""
-    result = rushes.send_to_filmcraft(event_dir, _Scaled(job, 0.0, 0.8))
+    head = _timeline_head(event_dir, job.add_log)
+    for h in head:
+        job.add_log("En tête de la timeline : %s (%.1f s)" % (h["name"], h["duration"]))
+    result = rushes.send_to_filmcraft(event_dir, _Scaled(job, 0.0, 0.8), head=head,
+                                      trims=moments.load_trims(event_dir))
     by_bin = {}
     for item in renders(event_dir):
         if item["bin"]:

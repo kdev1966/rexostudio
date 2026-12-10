@@ -173,5 +173,6 @@ Priorités : **P1** indispensable au premier lot ; **P2** ensuite ; **P3** maint
 - **Q2** — Volume par événement : heures et gigaoctets de rushes, nombre de fichiers.
 - **Q3** — Arrivée sur l'iMac : copie de la carte mémoire dans un dossier ?
 - **Q4** — Photos : nombre par événement, format (JPEG / RAW).
-- **Q5** — Reprise d'embedkit (rawi) : copie figée dans Rexo Studio ou dépendance.
+- **Q5** — ~~Reprise d'embedkit (rawi) : copie figée dans Rexo Studio ou dépendance.~~
+  Tranchée : dépendance à une version publiée, empreinte vérifiée (ADR 0002).
 - **Q6** — Musiques des teasers : bibliothèque du studio ou musiques libres de droits ?

@@ -14,6 +14,8 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 cd "$(dirname "$0")/.."
+# Python livre avec Rexo Studio (poste installe) en priorite
+[ -x runtime/python/bin/python3 ] && export PATH="$PWD/runtime/python/bin:$PATH"
 ROOT="$PWD"
 
 GREEN=$'\033[32m'; ORANGE=$'\033[38;5;208m'; RED=$'\033[31m'; OFF=$'\033[0m'
@@ -127,7 +129,7 @@ fi
 echo "== Environnement d'effets (.effets : ONNX Runtime + modeles)"
 EPY="$ROOT/.effets/venv/bin/python"
 if [ -x "$EPY" ]; then
-  export PYTHONPATH="$ROOT/vendor/embedkit"
+  unset PYTHONPATH
   export EMBEDKIT_CACHE="${KDEV_MODELS_DIR:-$HOME/.local/share/kdev-models}/embedkit"
   ok "$("$EPY" -c 'import platform, onnxruntime, numpy, cv2; print("Python", platform.python_version(), "| onnxruntime", onnxruntime.__version__, "| numpy", numpy.__version__, "| opencv", cv2.__version__)')"
   if "$EPY" -m embedkit.cli models verify mobilesam migan-512 depth-anything-v2-small >/dev/null 2>&1; then

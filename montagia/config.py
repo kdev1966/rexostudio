@@ -20,8 +20,27 @@ MEDIA_DIR = os.path.join(WORKSPACE, "media")
 PROJECTS_DIR = os.path.join(WORKSPACE, "projects")
 EXPORTS_DIR = os.path.join(WORKSPACE, "exports")
 CACHE_DIR = os.path.join(WORKSPACE, "cache")
+
+
+def _settings() -> dict:
+    """reglages.json a la racine, ecrit par l'installateur : sur un poste installe,
+    l'application (~/Applications/Rexo Studio) et les donnees des clients
+    (~/RexoStudio/Evenements) sont separees, une mise a jour ne touche jamais aux
+    evenements. Absent dans le depot de developpement."""
+    import json
+    try:
+        with open(os.path.join(PROJECT_DIR, "reglages.json"), "r", encoding="utf-8") as fh:
+            data = json.load(fh)
+    except (OSError, ValueError):
+        return {}
+    return data if isinstance(data, dict) else {}
+
+
+SETTINGS = _settings()
 # Un evenement = un dossier (docs/adr/0001) ; REXO_EVENTS_DIR pour une autre racine.
-EVENTS_DIR = os.environ.get("REXO_EVENTS_DIR") or os.path.join(PROJECT_DIR, "Evenements")
+EVENTS_DIR = (os.environ.get("REXO_EVENTS_DIR")
+              or (os.path.expanduser(SETTINGS["evenements"]) if SETTINGS.get("evenements") else "")
+              or os.path.join(PROJECT_DIR, "Evenements"))
 MODELS_DIR = os.path.join(PROJECT_DIR, "models")
 BIN_DIR = os.path.join(PROJECT_DIR, "bin")
 STATIC_DIR = os.path.join(PROJECT_DIR, "server", "static")
@@ -205,7 +224,6 @@ SEGMENT_BIN = os.path.join(BIN_DIR, "rexo-segment")
 EFFECTS_ENV_DIR = os.path.join(PROJECT_DIR, ".effets")
 EFFECTS_PYTHON = os.path.join(EFFECTS_ENV_DIR, "venv", "bin", "python")
 EFFECTS_WORKER_DIR = os.path.join(PROJECT_DIR, "effects_worker")
-EMBEDKIT_DIR = os.path.join(PROJECT_DIR, "vendor", "embedkit")
 EMBEDKIT_CACHE = os.environ.get("EMBEDKIT_CACHE") or os.path.join(
     os.environ.get("KDEV_MODELS_DIR") or os.path.expanduser("~/.local/share/kdev-models"),
     "embedkit")
@@ -233,10 +251,10 @@ EFFECTCRAFT_PORT = int(os.environ.get("REXO_EFFECTCRAFT_PORT", "9879"))
 
 def effects_env() -> dict:
     """Variables d'environnement d'un programme de l'environnement d'effets :
-    embedkit du projet, magasin de modeles, aucun acces reseau."""
-    env = dict(os.environ, PYTHONPATH=EMBEDKIT_DIR, EMBEDKIT_CACHE=EMBEDKIT_CACHE,
-               EMBEDKIT_OFFLINE="1")
+    magasin de modeles, aucun acces reseau. embedkit est installe dans .effets/venv."""
+    env = dict(os.environ, EMBEDKIT_CACHE=EMBEDKIT_CACHE, EMBEDKIT_OFFLINE="1")
     env.pop("PYTHONHOME", None)
+    env.pop("PYTHONPATH", None)
     return env
 
 # --------------------------------------------------------------------------

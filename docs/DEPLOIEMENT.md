@@ -63,7 +63,7 @@ musiques du studio (morceaux dont il a les droits) dans `bibliotheque/musiques`.
 | `install_models.sh` | ffmpeg 9.0.2, whisper.cpp v1.9.5, llama.cpp b12428, Gemma 4 E2B Q4_0, Whisper, VAD Silero | `bin/`, `models/` | commits Git + SHA-256 (en tête du script) |
 | `build_native.sh` | `rexo-segment` | `bin/` | source `native/segment.swift` |
 | `install_effects_env.sh` | Python 3.11.17, onnxruntime 1.19.2, numpy 2.4.6, opencv 4.10.0.84, pyyaml 6.0.3 + dépendances | `.effets/` | SHA-256 de Python dans le script ; `scripts/effets-requirements.txt` (`--require-hashes`, `--only-binary`) |
-| (même script) | modèles MobileSAM, MI-GAN 512, Depth Anything V2 Small | `~/.local/share/kdev-models/embedkit` | manifestes `vendor/embedkit/embedkit/models/*.yaml` (révision + SHA-256) |
+| (même script) | modèles MobileSAM, MI-GAN 512, Depth Anything V2 Small | `~/.local/share/kdev-models/embedkit` | manifestes livrés avec embedkit 0.1.0 (github.com/kdev1966/embedkit ; révision + SHA-256) |
 
 Pourquoi ces versions : ce sont les **dernières publiées en paquets compilés pour Mac Intel
 sous macOS 12** (vérifié le 16/11/2026). Au-delà, pip recompile OpenCV depuis les sources
